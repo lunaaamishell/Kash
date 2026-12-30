@@ -186,7 +186,7 @@ A.okPrecio = m => {
 A.contarF = () => abrir('conteo', { items: productos().filter(porContar).map(p => lineaX(p, null, 'conteo')) });
 H.precios = {
   alta: true, t: () => 'Poner precios', pre: () => { X = { ids: sinPrecio().map(p => p.id), cat: '', q: '', por: {} }; }, fin: () => guardaPrecios(),
-  h: () => `<p class="sua">Escribe el precio y sigue con el otro. Se guarda solo.</p><input type="search" id="pr-q" data-i="prQ" placeholder="Buscar" aria-label="Buscar producto sin precio" autocomplete="off"><div class="chips" id="pr-k"></div><div id="pr-l"></div>`, p: () => '<button class="bt p w" data-a="cerrar">Listo</button>', ini: () => pintaPrecios()
+  h: () => `<p class="sua">Escribe el precio y sigue con el otro. Se guarda solo.</p>${conX(`<input type="search" id="pr-q" data-i="prQ" placeholder="Buscar" aria-label="Buscar producto sin precio" autocomplete="off">`)}<div class="chips" id="pr-k"></div><div id="pr-l"></div>`, p: () => '<button class="bt p w" data-a="cerrar">Listo</button>', ini: () => pintaPrecios()
 };
 function pintaPrecios() {
   const l = X.ids.filter(id => S.prods[id] && !S.prods[id].arch).map(id => ({ id, ...S.prods[id] })), cs = [...new Set(l.map(p => p.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), v = buscaProd(X.q, l).filter(p => !X.cat || p.cat === X.cat), cos = puede('costos');

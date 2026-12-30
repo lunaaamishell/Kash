@@ -22,7 +22,7 @@ function gestos(el, { mueve, escala, doble }) {
 
 /* ---------- ver la foto grande ---------- */
 H.foto = {
-  cls: 'vf', t: a => esc(a.n || 'Foto'), h: a => `<div class="vfm"><img src="${esc(urlFoto(a.foto))}" alt="${esc(a.n || 'Foto')}" draggable="false"></div>`, p: () => '<p>Acércala con dos dedos o con dos toques.</p>',
+  cls: 'vf', t: a => esc(a.n || 'Foto'), h: a => `<div class="vfm"><img src="${esc(urlFoto(a.foto))}" alt="${esc(a.n || 'Foto')}" draggable="false"></div>`, p: a => (a.ubi ? `<p class="va">${ic('lugar')}<b>${esc(a.ubi)}</b></p>` : '') + (a.ubf && FU[a.ubf] ? `<button class="bt w" data-a="verLugar" data-v="${esc(a.id)}">Ver dónde va</button>` : '<p>Acércala con dos dedos o con dos toques.</p>'),
   ini(_, d) {
     const m = $('.vfm', d), i = $('img', m); let s = 1, x = 0, y = 0;
     const pon = () => { const w = m.clientWidth, h = m.clientHeight, e = i.naturalWidth ? Math.min(w / i.naturalWidth, h / i.naturalHeight) : 1, mx = Math.max(0, (i.naturalWidth * e * s - w) / 2), my = Math.max(0, (i.naturalHeight * e * s - h) / 2); x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y)); i.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
@@ -30,7 +30,7 @@ H.foto = {
     gestos(m, { mueve: (dx, dy) => { x += dx; y += dy; pon(); }, escala: esc2, doble: (px, py) => { i.style.transition = 'transform .2s'; esc2(s > 1.05 ? 1 / s : 2.5, px, py); setTimeout(() => i.style.transition = '', 220); } });
   }
 };
-const verGrande = p => { if (p?.foto && FU[p.foto]) abrir('foto', { foto: p.foto, n: p.n ? nomVenta(p) : '' }); };
+const verGrande = p => { if (p?.foto && FU[p.foto]) abrir('foto', { foto: p.foto, n: p.n ? nomVenta(p) : '', ...(p.id ? { id: p.id, ubi: p.ubi, ubf: p.ubf } : {}) }); };
 A.verFoto = v => { if (v) return verGrande({ id: v, ...S.prods[v] }); if (X.foto && FU[X.foto]) verGrande({ foto: X.foto, n: $('#p-n')?.value.trim() || '', marca: $('#p-ma')?.value.trim() || '' }); else if (puede('inventario') && !S.soloVer) $('#p-ff')?.click(); };
 // En Vender un toque agrega a la venta: para ver la foto se deja el dedo encima o se toca la lupa.
 {
@@ -84,4 +84,26 @@ Cambio.fotoP = async e => {
   const f = e.files[0], x = X; e.value = ''; if (!f) return; x.subiendo = true; $('#p-ft').textContent = 'Abriendo…'; let bien = false;
   try { x.foto = await subirFoto(f, 1200); x.enc = null; bien = true; } catch (er) { console.error(er); avisoHoja('Este celular no pudo abrir esa foto. Ábrela en la galería, tómale una captura de pantalla y sube la captura.', 7000); }
   x.subiendo = false; if (X !== x || !$('#p-fo')) return; pintaFotoP(); if (bien) A.ajustaFoto();
+};
+
+/* ---------- dónde va cada producto ----------
+   ubi = el lugar en palabras, ubf = la foto del lugar. Es para la tienda: no sale en el catálogo.
+   Si varios productos van en el mismo sitio, la foto se comparte y no hay que tomarla otra vez. */
+const lugares = () => { const m = new Map(); for (const p of productos()) if (p.ubi) { const k = norm(p.ubi), x = m.get(k) || { t: p.ubi, n: 0, f: '' }; x.n++; if (p.ubf && FU[p.ubf]) x.f = p.ubf; m.set(k, x); } return [...m.values()].sort((a, b) => b.n - a.n || a.t.localeCompare(b.t, 'es')); };
+const lugarDe = t => { const k = norm(t).replace(/\s+/g, ' ').trim(); return k && lugares().find(x => norm(x.t) === k); };
+const ubiOk = t => { t = String(t || '').trim().replace(/\s+/g, ' '); return lugarDe(t)?.t || t; };
+function pintaLugares() { const c = $('#p-us'), q = norm($('#p-u').value.trim()); if (!c) return; c.innerHTML = puede('inventario') ? lugares().filter(x => norm(x.t) !== q && norm(x.t).includes(q)).slice(0, 8).map(x => `<button type="button" data-a="pLugar" data-v="${esc(x.t)}">${esc(x.t)}</button>`).join('') : ''; }
+function pintaUbi() {
+  const c = $('#p-uo'); if (!c) return; const hay = X.ubf && FU[X.ubf], inv = puede('inventario'); c.hidden = !hay && !inv;
+  c.innerHTML = (hay ? `<button type="button" class="mi zoom" data-a="verLugar" aria-label="Ver la foto del lugar"><img src="${esc(urlFoto(X.ubf))}" alt="Foto del lugar" draggable="false"><span class="lup">${ic('lupa')}</span></button>` : '') + `<div style="flex:1;display:grid;gap:8px"><label class="bt" for="p-uf">${ic(hay ? 'img' : 'lugar')}<span id="p-ut">${hay ? 'Cambiar foto' : 'Poner foto del lugar'}</span></label>${X.ubf ? '<button class="bt r" data-a="sinLugar">Quitar foto</button>' : ''}</div>`;
+}
+const mismaFoto = () => { const l = lugarDe($('#p-u').value); if (l?.f && (!X.ubf || X.ubAuto)) { X.ubf = l.f; X.ubAuto = true; pintaUbi(); } else if (X.ubAuto) { X.ubf = ''; X.ubAuto = false; pintaUbi(); } };
+I.ubiP = () => { pintaLugares(); mismaFoto(); };
+A.pLugar = v => { const i = $('#p-u'); i.value = v; i.blur(); mismaFoto(); $('#p-us').innerHTML = ''; };
+A.sinLugar = () => { X.ubf = ''; X.ubAuto = false; pintaUbi(); };
+A.verLugar = v => { const p = v ? S.prods[v] : X; if (p?.ubf && FU[p.ubf]) abrir('foto', { foto: p.ubf, n: (v ? p.ubi : $('#p-u')?.value.trim()) || 'Dónde va' }); };
+Cambio.fotoU = async e => {
+  const f = e.files[0], x = X; e.value = ''; if (!f) return; x.subiendo = true; $('#p-ut').textContent = 'Abriendo…';
+  try { x.ubf = await subirFoto(f, 1000, .68); x.ubAuto = false; } catch (er) { console.error(er); avisoHoja('Este celular no pudo abrir esa foto. Ábrela en la galería, tómale una captura de pantalla y sube la captura.', 7000); }
+  x.subiendo = false; if (X === x) pintaUbi();
 };

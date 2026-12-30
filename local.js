@@ -89,7 +89,7 @@ async function bajar(nombre, datos) {
 const a64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const de64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 async function hacerRespaldo() {
-  const [items, fotos] = await Promise.all([bd.todo('items'), bd.todo('fotos')]), usadas = new Set(items.flatMap(i => [i.d.foto, i.d.logo]).filter(Boolean));
+  const [items, fotos] = await Promise.all([bd.todo('items'), bd.todo('fotos')]), usadas = new Set(items.flatMap(i => [i.d.foto, i.d.ubf, i.d.logo]).filter(Boolean));
   return JSON.stringify({ app: 'kash', v: 1, f: ahora(), items: items.map(i => [i.col, i.id, i.d, i.t]), fotos: fotos.filter(f => usadas.has(f.id)).map(f => [f.id, f.m, a64(f.b)]) });
 }
 function leerRespaldo(t) {

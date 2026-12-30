@@ -73,7 +73,7 @@ const Nube = (() => {
   async function bajaFotos() {
     if (bajando) return; bajando = true;
     try {
-      const b = base(), ids = [...new Set([...Object.values(b.productos).map(p => p.foto), b.config.negocio?.logo])].filter(id => id && !FU[id] && !(Date.now() - noFoto.get(id) < 3e5));
+      const b = base(), ids = [...new Set([...Object.values(b.productos).flatMap(p => [p.foto, p.ubf]), b.config.negocio?.logo])].filter(id => id && !FU[id] && !(Date.now() - noFoto.get(id) < 3e5));
       for (let i = 0; i < ids.length; i += 8) { const l = ids.slice(i, i + 8), r = bien(await sb.from('fotos').select('id,m,d').in('id', l)); l.forEach(id => noFoto.set(id, Date.now())); for (const f of r) { const buf = de64(f.d); await bd.pon('fotos', { id: f.id, b: buf, m: f.m, s: 1 }); verFoto(f.id, buf, f.m); } if (r.length) { clave = ''; avisar(); } }
     } catch (e) { console.error(e); } bajando = false;
   }

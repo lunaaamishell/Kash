@@ -44,7 +44,7 @@ const GASTOS = ['Arriendo', 'Servicios públicos', 'Nómina', 'Transporte', 'Dom
 /* ---------- estado ---------- */
 let DEV = ls.get('dev'); if (!DEV) { DEV = Math.random().toString(36).slice(2, 7); ls.set('dev', DEV); }
 const crudo = { productos: {}, contactos: {}, config: {}, movs: {} };
-const S = { modo: 'cargando', listo: false, error: '', prods: {}, conts: {}, conf: {}, recs: [], rec: {}, rep: {}, soloVer: false, respaldo: '', stock: {}, abonado: {}, deudas: [], cats: [] };
+const S = { modo: 'cargando', listo: false, error: '', prods: {}, conts: {}, conf: {}, recs: [], rec: {}, rep: {}, soloVer: false, respaldo: '', stock: {}, cont: {}, abonado: {}, deudas: [], cats: [] };
 const oyentes = new Set();
 const alCambiar = f => oyentes.add(f);
 let _t = 0;
@@ -59,13 +59,13 @@ function recalcular() {
 }
 
 function derivar() {
-  const st = S.stock = {}, ab = S.abonado = {};
+  const st = S.stock = {}, ab = S.abonado = {}, cont = S.cont = {}; // cont: productos a los que ya se les escribió cuántos hay
   const mas = (p, s, q) => { if (!p) return; (st[p] ||= {})[s || 'principal'] = Math.round(((st[p][s || 'principal'] || 0) + q) * 1000) / 1000; };
   for (const r of S.recs) {
     if (r.an) continue;
     if (r.t === 'venta') r.items.forEach(i => mas(i.p, r.s, -i.q));
-    else if (r.t === 'compra' || r.t === 'ajuste') r.items.forEach(i => mas(i.p, r.s, i.q));
-    else if (r.t === 'traslado') r.items.forEach(i => { mas(i.p, r.s, -i.q); mas(i.p, r.s2, i.q); });
+    else if (r.t === 'compra' || r.t === 'ajuste') r.items.forEach(i => { mas(i.p, r.s, i.q); cont[i.p] = true; });
+    else if (r.t === 'traslado') r.items.forEach(i => { cont[i.p] = true; mas(i.p, r.s, -i.q); mas(i.p, r.s2, i.q); });
     else if (r.t === 'abono') ab[r.ref] = (ab[r.ref] || 0) + r.total;
   }
   S.deudas = [];
@@ -98,7 +98,9 @@ const stockDe = (p, s) => s ? (S.stock[p]?.[s] || 0) : Object.values(S.stock[p] 
 const productos = () => Object.entries(S.prods).filter(([, p]) => p && !p.arch).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.n.localeCompare(b.n, 'es'));
 const contactos = () => Object.entries(S.conts).filter(([, c]) => c && !c.arch).map(([id, c]) => ({ id, ...c })).sort((a, b) => a.n.localeCompare(b.n, 'es'));
 const categorias = () => [...new Set(productos().map(p => p.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-const pocos = () => productos().filter(p => !p.libre && stockDe(p.id, tienda()) <= (p.min || 0));
+// Sin contar: nunca se escribió cuántos hay, o se vendieron más de los que decía. Ahí no se muestra un número, porque sería mentira.
+const porContar = p => !p.libre && (!S.cont[p.id] || stockDe(p.id, tienda()) < 0);
+const pocos = () => productos().filter(p => !p.libre && !porContar(p) && stockDe(p.id, tienda()) <= (p.min || 0));
 
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 

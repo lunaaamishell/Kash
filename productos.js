@@ -27,7 +27,7 @@ const equivale = i => i.pk ? `= ${cantTxt((i.q || 0) * i.pk)} unidades${i.c ? `,
 A.xPaq = (v, b) => { const i = X.items[v], n = S.prods[i.p].paq; if (b.dataset.m === 'p' && !i.pk) { i.c = Math.round(i.c * n); i.pk = n; } else if (b.dataset.m === 'u' && i.pk) { i.c = i.c / i.pk; delete i.pk; } pintaX(); };
 
 /* ---------- ficha del producto ---------- */
-const deProd = (id, x) => { const s = x.pres === 'suelto' ? x.paq || 1 : 1, q = id ? stockDe(id, tienda()) : 0; return { v: x.pv || 0, c: Math.round((x.pc || 0) * s), m: x.pm || 0, mq: x.mq || 0, u: x.paq || 0, np: 0, q: id ? q : '', i: x.min || 0 }; };
+const deProd = (id, x) => { const s = x.pres === 'suelto' ? x.paq || 1 : 1, q = id ? stockDe(id, tienda()) : 0; return { v: x.pv || 0, c: Math.round((x.pc || 0) * s), m: x.pm || 0, mq: x.mq || 0, u: x.paq || 0, np: 0, q: id && !porContar({ id, ...x }) ? q : '', i: x.min || 0 }; };
 function leeP() { const g = (id, f) => { const e = $('#' + id); return e ? f(e.value) : undefined; }, o = { v: g('p-v', aPlata), c: g('p-c', aPlata), m: g('p-y', aPlata), mq: g('p-mq', aCant), u: g('p-u2', aCant), np: g('p-np', aCant), i: g('p-i', aCant) }; for (const k in o) if (o[k] !== undefined) X.fm[k] = o[k]; const q = $('#p-q'); if (q) X.fm.q = q.value.trim() === '' ? '' : aCant(q.value); }
 function pintaPres() {
   const f = X.fm, pr = X.pres, paq = !!pr, s = pr === 'suelto', cant = (id, l, v, ph = '0', nota = '') => campo(id, l, `<input id="${id}" data-i="margen" inputmode="decimal" autocomplete="off" placeholder="${ph}" value="${v === '' || v == null || v === 0 && id !== 'p-q' ? '' : cantTxt(v).replace('−', '-')}">`, nota), en = tiendas().length > 1 ? ' en ' + esc(tiendaN(tienda())) : '', cu = s ? 'cada unidad' : pr === 'paq' ? 'el paquete' : 'cada uno';
@@ -38,7 +38,7 @@ function pintaPres() {
   ${puede('costos') ? `<button class="bt w" data-a="pCalc">${ic('pct')}Añadir precio fijo o porcentaje</button>` : ''}
   <div class="col2">${campo('p-y', 'Precio al por mayor', inPlata('p-y', f.m, 'margen', 'Opcional'))}${cant('p-mq', `Desde cuántas ${pr === 'paq' ? 'paquetes' : 'unidades'}`.replace('cuántas paquetes', 'cuántos paquetes'), f.mq, 'Ej.: 12')}</div>
   <p class="tt sua" id="p-m"></p>
-  <div class="col2">${cant('p-q', (s ? (X.id ? 'Unidades que tienes' : 'Unidades sueltas aparte') : pr === 'paq' ? 'Paquetes que tienes' : 'Cantidad') + en, f.q)}${cant('p-i', 'Avisar cuando queden', f.i)}</div>`);
+  <div class="col2">${cant('p-q', (s ? (X.id ? 'Unidades que tienes' : 'Unidades sueltas aparte') : pr === 'paq' ? 'Paquetes que tienes' : 'Cantidad') + en, f.q, '¿Cuántos?')}${cant('p-i', 'Avisar cuando queden', f.i)}</div>`);
   I.margen();
 }
 I.margen = () => {
@@ -154,10 +154,12 @@ A.okProducto = () => {
   if (X.subiendo) return avisoHoja('Espera a que suba la foto.');
   const cod = $('#p-b').value.trim(), rep = cod && productos().find(p => p.cod && mismoCod(p.cod, cod) && p.id !== X.id), ac = alCrear; if (rep) return avisoHoja(`Ese código ya es de ${rep.n}.`); if (cod && cod !== X.codEsc && limpiaCod(cod) !== cod) return avisoHoja('El código con letras lleva máximo 8, sin ñ ni tildes.');
   const id = X.id || uid(), nuevo = !X.id, act = nuevo ? 0 : stockDe(id, tienda()), abre = s ? (f.np || 0) * f.u : 0, meta = (f.q === '' ? act : f.q) + abre, dif = Math.round((meta - act) * 1000) / 1000;
+  const falta = f.q === '' && !abre && !$('#p-l').checked && (nuevo || porContar({ id, ...S.prods[id] }));
+  if (falta && !X.sinC) { const q = $('#p-q'); X.sinC = true; q.focus(); q.scrollIntoView({ block: 'center' }); return avisoHoja('¿Cuántos hay? Escribe la cantidad. Si todavía no sabes, toca Guardar otra vez.', 8000); }
   const pc = $('#p-c') ? (s ? Math.round(f.c / f.u * 100) / 100 : f.c) : X.pc || 0;
   const p = { n, marca: marcaOk($('#p-ma').value), pv: f.v, pm: f.m, mq: f.m ? f.mq : 0, pc, pres: X.pres, paq: X.pres ? f.u || 0 : 0, specs: X.specs.map(x => ({ k: x.k.trim(), v: x.v.trim() })).filter(x => x.v), cat: $('#p-k').value.trim(), cod, min: f.i || 0, uni: X.pres === 'paq' ? 'paquete' : X.pres || !X.uni || X.uni === 'paquete' ? 'und' : X.uni, desc: $('#p-d').value.trim(), foto: X.foto || '', ...(X.foto && X.enc ? { enc: X.enc } : {}), catal: $('#p-g').checked, libre: $('#p-l').checked, f: X.f || ahora(), ...(X.gan ? { gan: X.gan } : {}) };
   guardar('productos', id, p);
-  if (dif) guardarRec({ t: 'ajuste', f: ahora(), s: tienda(), motivo: abre ? `${cantTxt(f.np)} ${f.np === 1 ? 'paquete abierto' : 'paquetes abiertos'} de ${cantTxt(f.u)}` : nuevo ? 'Inventario inicial' : 'Corrección a mano', items: [{ p: id, n: nomVenta(p), q: dif }], an: false });
+  if (dif || f.q !== '' && !S.cont[id] && !p.libre) guardarRec({ t: 'ajuste', f: ahora(), s: tienda(), motivo: abre ? `${cantTxt(f.np)} ${f.np === 1 ? 'paquete abierto' : 'paquetes abiertos'} de ${cantTxt(f.u)}` : nuevo ? 'Inventario inicial' : 'Corrección a mano', items: [{ p: id, n: nomVenta(p), q: dif }], an: false });
   clave = ''; cerrar(); if (nuevo && ac && ac.ctx !== 'inv' && cod) codigoEn(ac.ctx, cod);
   avisoHoja(abre ? `Guardado. Quedaron ${cantTxt(meta)} unidades individuales.` : nuevo ? 'Producto agregado.' : 'Producto guardado.'); return id;
 };
@@ -166,15 +168,21 @@ A.okProducto = () => {
    Al traer una lista larga pueden quedar productos sin precio. No se dejan vender en $0: se pide el precio y queda guardado. */
 const sinPrecio = () => productos().filter(p => !p.pv), pTxt = p => p.pv ? plata(p.pv) : 'Sin precio', faltaPrecio = (c, p) => !p.pv && !(c.may && p.pm);
 const avisoPrecios = n => `<div class="avr" style="margin:12px 0 14px"><b>${n === 1 ? 'A 1 producto le falta el precio' : `A ${n} productos les falta el precio`}</b><span>Ponlos todos aquí, o de a uno cuando los vendas.</span><button class="bt" data-a="abrir" data-v="precios">Poner precios</button></div>`;
+// Si va a vender algo que la app no sabe cuántos hay (o dice que ya no queda), se pregunta una vez: 8 menos 1 deben quedar 7, no -1.
+const sinPreguntar = new Set(), faltaCant = (c, p) => !p.libre && !c.edit && puede('inventario') && !sinPreguntar.has(p.id) && stockDe(p.id, tienda()) <= 0 && !c.items.some(i => i.p === p.id);
 H.precio = {
-  t: () => 'Falta el precio', h: a => { const p = S.prods[a.id], g = puede('inventario'); return `<p><b>${esc(nomVenta(p))}</b> todavía no tiene precio.</p>${campo('pp-v', '¿A cómo lo vendes?', inPlata('pp-v'))}${g && puede('costos') ? campo('pp-c', 'Lo que te cuesta (opcional)', inPlata('pp-c', p.pc)) : ''}<p class="sua">${g ? 'Queda guardado para las próximas ventas.' : 'Es solo para esta venta.'}</p>`; },
-  p: () => '<button class="bt p w" data-a="okPrecio">Agregar a la venta</button>'
+  t: a => a.pr && a.ca ? 'Faltan datos' : a.pr ? 'Falta el precio' : '¿Cuántos hay?',
+  h: a => { const p = S.prods[a.id], g = puede('inventario'), n = `<b>${esc(nomVenta(p))}</b>`; return `<p>${a.pr ? `${n} todavía no tiene precio.` : S.cont[a.id] ? `La app dice que ya no queda ${n}.` : `Todavía no has escrito cuántos hay de ${n}.`}</p>${a.pr ? campo('pp-v', '¿A cómo lo vendes?', inPlata('pp-v')) + (g && puede('costos') ? campo('pp-c', 'Lo que te cuesta (opcional)', inPlata('pp-c', p.pc)) : '') : ''}${a.ca ? campo('pp-q', `¿Cuántos tienes${tiendas().length > 1 ? ' en ' + esc(tiendaN(tienda())) : ''}, contando el que vas a vender?`, '<input id="pp-q" inputmode="decimal" autocomplete="off" placeholder="Ej.: 8">', 'Si escribes 8 y vendes 1, quedan 7.') : ''}<p class="sua">${g ? 'Queda guardado para las próximas ventas.' : 'Es solo para esta venta.'}</p>`; },
+  p: a => `<div style="display:grid;gap:8px"><button class="bt p w" data-a="okPrecio">Agregar a la venta</button>${a.ca ? '<button class="bt w" data-a="okPrecio" data-v="sin">Vender sin contar</button>' : ''}</div>`
 };
-A.okPrecio = () => {
-  const { id, c } = pila.at(-1).arg, v = aPlata($('#pp-v').value), k = $('#pp-c') ? aPlata($('#pp-c').value) : null, p = S.prods[id]; if (!v) { $('#pp-v').focus(); return avisoHoja('Escribe el precio.'); }
-  if (puede('inventario')) { guardar('productos', id, { ...p, pv: v, ...(k == null ? {} : { pc: k }) }); cerrar(); ponerEnCarro(c, id); } else { cerrar(); c.items.push({ p: id, n: nomVenta(p), q: 1, v, c: p.pc || 0, man: true }); }
+A.okPrecio = m => {
+  const { id, c, pr, ca } = pila.at(-1).arg, v = pr ? aPlata($('#pp-v').value) : 0, k = $('#pp-c') ? aPlata($('#pp-c').value) : null, q = ca && m !== 'sin' ? aCant($('#pp-q').value) : 0, p = S.prods[id];
+  if (pr && !v) { $('#pp-v').focus(); return avisoHoja('Escribe el precio.'); } if (ca && m !== 'sin' && !(q > 0)) { $('#pp-q').focus(); return avisoHoja('Escribe cuántos hay, o toca Vender sin contar.'); }
+  if (ca) { if (q) guardarRec({ t: 'ajuste', f: ahora(), s: tienda(), motivo: 'Conteo al vender', items: [{ p: id, n: nomVenta(p), q: Math.round((q - stockDe(id, tienda())) * 1000) / 1000 }], an: false }); else sinPreguntar.add(id); }
+  if (puede('inventario')) { if (pr) guardar('productos', id, { ...S.prods[id], pv: v, ...(k == null ? {} : { pc: k }) }); cerrar(); ponerEnCarro(c, id); } else { cerrar(); c.items.push({ p: id, n: nomVenta(p), q: 1, v, c: p.pc || 0, man: true }); }
   if ($('#cb-b')) { $('#cb-b').value = ''; $('#cb-bs').innerHTML = ''; pintaLineas(); pintaTotal(); } if (c === C) guardaC(); if (U.tab === 'vender') V.vender.pinta(); pintaCarro();
 };
+A.contarF = () => abrir('conteo', { items: productos().filter(porContar).map(p => lineaX(p, null, 'conteo')) });
 H.precios = {
   alta: true, t: () => 'Poner precios', pre: () => { X = { ids: sinPrecio().map(p => p.id), cat: '', q: '', por: {} }; }, fin: () => guardaPrecios(),
   h: () => `<p class="sua">Escribe el precio y sigue con el otro. Se guarda solo.</p><input type="search" id="pr-q" data-i="prQ" placeholder="Buscar" aria-label="Buscar producto sin precio" autocomplete="off"><div class="chips" id="pr-k"></div><div id="pr-l"></div>`, p: () => '<button class="bt p w" data-a="cerrar">Listo</button>', ini: () => pintaPrecios()
@@ -182,7 +190,7 @@ H.precios = {
 function pintaPrecios() {
   const l = X.ids.filter(id => S.prods[id] && !S.prods[id].arch).map(id => ({ id, ...S.prods[id] })), cs = [...new Set(l.map(p => p.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), v = buscaProd(X.q, l).filter(p => !X.cat || p.cat === X.cat), cos = puede('costos');
   $('#pr-k').innerHTML = cs.length > 1 ? chips('prCat', [['', 'Todo'], ...cs.map(c => [c, c])], X.cat) : ''; $('#pr-k').hidden = cs.length < 2;
-  $('#pr-l').innerHTML = v.map(p => `<div class="prc"><b>${esc(nomVenta(p))}</b><span class="sua">Hay ${cantTxt(stockDe(p.id, tienda()))}<i class="azu" id="prk-${esc(p.id)}">${p.pv ? ' · Guardado' : ''}</i></span><div class="${cos ? 'col2' : ''}">${campo('prv-' + p.id, 'Precio de venta', inPlata('prv-' + p.id, p.pv, 'prV'))}${cos ? campo('prc-' + p.id, 'Te cuesta', inPlata('prc-' + p.id, p.pc, 'prV', 'Opcional')) : ''}</div></div>`).join('') || `<p class="sua" style="padding:14px 0">${l.length ? 'No hay productos así.' : 'Listo, todos tienen precio.'}</p>`;
+  $('#pr-l').innerHTML = v.map(p => `<div class="prc"><b>${esc(nomVenta(p))}</b><span class="sua">${porContar(p) ? 'Sin contar' : 'Hay ' + cantTxt(stockDe(p.id, tienda()))}<i class="azu" id="prk-${esc(p.id)}">${p.pv ? ' · Guardado' : ''}</i></span><div class="${cos ? 'col2' : ''}">${campo('prv-' + p.id, 'Precio de venta', inPlata('prv-' + p.id, p.pv, 'prV'))}${cos ? campo('prc-' + p.id, 'Te cuesta', inPlata('prc-' + p.id, p.pc, 'prV', 'Opcional')) : ''}</div></div>`).join('') || `<p class="sua" style="padding:14px 0">${l.length ? 'No hay productos así.' : 'Listo, todos tienen precio.'}</p>`;
 }
 let espPrecio = 0;
 function guardaPrecios() { clearTimeout(espPrecio); const por = X.por || {}; X.por = {}; for (const id in por) { const p = S.prods[id], n = { ...p, ...por[id] }; if (!p || n.pv === p.pv && n.pc === (p.pc || 0)) continue; guardar('productos', id, n); const k = $('#prk-' + id); if (k) k.textContent = n.pv ? ' · Guardado' : ''; } }

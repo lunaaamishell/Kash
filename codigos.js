@@ -87,7 +87,7 @@ async function lectorVivo() {
 function visto(c) { const t = Date.now(); if (c === E.c && t - E.t < 1300) { E.t = t; return; } if (E.vez !== c) { E.vez = c; return; } E.vez = ''; E.c = c; E.t = t; recibe(c); }
 function recibe(c) {
   c = String(c).trim(); if (!c) return; const { ctx, uno } = E;
-  const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && faltaPrecio(ctx === 'k' ? K : C, pr); if (sinP || uno && (ctx === 'campo' || pr)) { pip(); cerrar(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(r.n); return; }
+  const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && (faltaPrecio(ctx === 'k' ? K : C, pr) || faltaCant(ctx === 'k' ? K : C, pr)); if (sinP || uno && (ctx === 'campo' || pr)) { pip(); cerrar(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(r.n); return; }
   const r = codigoEn(ctx, c), u = $('#es-u'); pip(!!r);
   if (!r) { u.innerHTML = noEsta(c, ctx); return; }
   E.ult = [r, ...E.ult.filter(x => x.n !== r.n)].slice(0, 4);

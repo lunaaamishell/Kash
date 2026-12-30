@@ -35,7 +35,7 @@ const buscaProd = (q, l = productos()) => { q = norm(q); return q ? l.filter(p =
 /* ---------- estado de pantalla ---------- */
 const nuevoC = () => ({ items: [], cliN: '', tel: '', dt: 'v', dv: 0, dom: 0, m: 'Efectivo', rec: 0, ab: 0, abM: 'Efectivo', vence: '', mix: {}, nota: '', f: '', edit: '', may: false });
 let C = { ...nuevoC(), ...ls.get('carro', {}) }, K = C, X = {};
-const U = { tab: 'vender', cat: '', q: '', seg: 'mov', lado: 'cobrar', inv: '', invq: '' };
+const U = { tab: 'vender', cat: '', q: '', seg: 'mov', lado: 'cobrar', inv: '', invq: '', perC: 'mes' };
 const F = { per: 'hoy', d1: '', d2: '', tipo: '', m: '', cli: '', ven: '', s: '', q: '' };
 const guardaC = () => ls.set('carro', C.items.length ? C : null);
 
@@ -58,7 +58,7 @@ V.vender = {
 const PERS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['mesa', 'Mes pasado'], ['ano', 'Este año'], ['todo', 'Todo']];
 function rango() {
   const h = hoy(), d = deIso(h);
-  switch (F.per) {
+  switch (U.tab === 'recargas' ? U.perC : F.per) {
     case 'hoy': return [h, h, 'hoy']; case 'ayer': { const a = masDias(h, -1); return [a, a, 'ayer']; }
     case 'semana': return [masDias(h, -((d.getDay() + 6) % 7)), h, 'esta semana']; case 'mes': return [h.slice(0, 8) + '01', h, 'este mes'];
     case 'mesa': { const f = masDias(h.slice(0, 8) + '01', -1); return [f.slice(0, 8) + '01', f, 'el mes pasado']; }
@@ -90,7 +90,7 @@ V.balance = {
     $('#pers').innerHTML = chips('per', [...PERS, ['rango', F.per === 'rango' ? (F.d1 === F.d2 ? fechaCorta(F.d1) : `${fechaCorta(F.d1)} – ${fechaCorta(F.d2)}`) : 'Elegir fechas']], F.per);
     const hayF = F.tipo || F.m || F.cli || F.ven || F.s || F.q;
     if (!$('#filtros').contains(document.activeElement)) $('#filtros').innerHTML = (hayF ? '<button data-a="limpiar">Quitar filtros</button>' : '') + sel('f-t', 'tipo', 'Tipo', Object.entries(TIPOS)) + sel('f-m', 'm', 'Forma de pago', [...FORMAS.map(m => [m, formaTxt(m)]), ['Fiado', 'Fiado']]) + sel('f-c', 'cli', 'Persona', contactos().map(c => [c.id, c.n])) + (equipo().length ? sel('f-v', 'ven', 'Quién vendió', [['x', 'Dueño'], ...equipo().map(e => [e.id, e.n])]) : '') + (tiendas().length > 1 ? sel('f-s', 's', 'Tienda', tiendas().map(t => [t.id, t.n])) : '');
-    const recs = S.recs.filter(r => pasa(r)); const est = U.seg === 'est' && puede('costos'); $('#cifras').innerHTML = cifras(recs, est); $('#lista').innerHTML = est ? estHtml(recs) : movHtml(recs); if (est) dibujaGraf(recs);
+    const recs = S.recs.filter(r => pasa(r)); const est = U.seg === 'est' && puede('costos'); $('#cifras').innerHTML = cifras(recs, est); $('#lista').innerHTML = est ? estHtml(recs) : movHtml(recs); dibujaGraf(recs);
   }
 };
 let tope = 80;
@@ -98,8 +98,10 @@ function cifras(recs, est) {
   const x = resumen(recs), b = x.entro - x.salio, c = (t, v, k = '') => `<div><span class="sua">${t}</span><strong class="${k}">${plata(v)}</strong></div>`, q = rango()[2];
   return `<div class="cif num">${est ? c('Facturación ' + q, x.fact) + c('Ganancia en ventas', x.gan, 'azu') + c('Después de gastos', x.neta, x.neta < 0 ? 'roj' : '') : c('Balance ' + q, b, b < 0 ? 'roj' : '') + c('Entró', x.entro, 'azu') + c('Salió', x.salio, 'roj')}</div>`;
 }
+// Gráfico sencillo de ingresos y egresos. Solo sale cuando hay algo que mostrar.
+const grafHtml = (recs, fl = flujos, tit = true) => { const [a, b] = rango(); return recs.some(r => fl(r).some(f => f.v)) ? `<section class="st" style="margin-top:14px">${tit ? `<h2>Ingresos y egresos ${a === b ? 'por hora' : diasPeriodo(recs) > 70 ? 'por mes' : 'por día'}</h2>` : ''}<div class="ley" id="ley"></div><div class="graf"><svg id="g1" role="img" aria-label="Barras de ingresos y egresos"></svg></div></section>` : ''; };
 function movHtml(recs) {
-  let h = '';
+  let h = grafHtml(recs);
   if (!recs.length) return h + `<p class="sua" style="padding:18px 0">${F.per === 'hoy' ? 'Hoy no hay movimientos con estos filtros. Cuando vendas o anotes un ingreso o un gasto, aparece aquí.' : 'No hay movimientos con estos filtros.'}</p>`;
   for (const [d, l] of Object.entries(porDia(recs.slice(0, tope)))) { const o = resumen(l); h += `<div class="dia"><span>${fechaLarga(d)}</span><span class="num">${plata(o.entro - o.salio)}</span></div>${l.map(filaMov).join('')}`; }
   return h + (recs.length > tope ? `<button class="bt w" style="margin-top:14px" data-a="masmov">Ver más (${recs.length - tope})</button>` : '');
@@ -121,12 +123,12 @@ function estHtml(recs) {
   ${equipo().length ? `<section class="st"><h2>Ventas por persona</h2>${barras(Object.entries(x.vend).sort((p, q) => q[1].v - p[1].v).map(v => [`${v[0]} (${v[1].n})`, v[1].v]), 'Aún no hay ventas.')}</section>` : ''}`;
 }
 let grupos = [];
-function dibujaGraf(recs) {
+function dibujaGraf(recs, fl = flujos) {
   const sv = $('#g1'); if (!sv) return; let [a, b] = rango(); const nd = diasPeriodo(recs), g = {}, modo = a === b ? 'h' : nd > 70 ? 'm' : 'd'; if (a === '0000') a = recs.length ? recs.at(-1).f.slice(0, 10) : hoy(); if (b === '9999') b = hoy();
   if (modo === 'h') { const hs = recs.map(r => +r.f.slice(11, 13)), h0 = Math.min(8, ...hs), h1 = Math.max(18, ...hs); for (let i = h0; i <= h1; i++) g[dd(i)] = [`${i % 12 || 12} ${i < 12 ? 'a. m.' : 'p. m.'}`, 0, 0]; }
   else if (modo === 'd') for (let i = 0; i < nd; i++) { const d = masDias(a, i); g[d] = [fechaCorta(d), 0, 0]; }
   else for (let d = a.slice(0, 7); d <= b.slice(0, 7); d = masDias(d + '-28', 5).slice(0, 7)) g[d] = [`${MES[+d.slice(5) - 1]} ${d.slice(2, 4)}`, 0, 0];
-  for (const r of recs) { const o = g[modo === 'h' ? r.f.slice(11, 13) : modo === 'd' ? r.f.slice(0, 10) : r.f.slice(0, 7)]; if (o) for (const f of flujos(r)) f.v > 0 ? o[1] += f.v : o[2] -= f.v; }
+  for (const r of recs) { const o = g[modo === 'h' ? r.f.slice(11, 13) : modo === 'd' ? r.f.slice(0, 10) : r.f.slice(0, 7)]; if (o) for (const f of fl(r)) f.v > 0 ? o[1] += f.v : o[2] -= f.v; }
   grupos = Object.values(g); const W = sv.clientWidth, HH = 210, L = 58, B = 24, m = Math.max(...grupos.flatMap(o => [o[1], o[2]]), 1), p = 10 ** Math.floor(Math.log10(m)), t = [1, 2, 2.5, 5, 10].find(k => k * p >= m) * p, w = (W - L) / grupos.length, y = v => 10 + (HH - B - 10) * (1 - v / t), an = Math.max(1.5, Math.min(18, (w - 2) / 2 - 1));
   const kf = v => v >= 1e6 ? cantTxt(v / 1e6) + ' M' : v >= 1e3 ? cantTxt(v / 1e3) + ' mil' : v, cada = Math.ceil(grupos.length / Math.floor((W - L) / 54)), bar = (x, v, c) => v ? `<path d="M${x} ${y(0)}V${y(v) + Math.min(4, y(0) - y(v))}q0-${Math.min(4, y(0) - y(v))} ${Math.min(4, an / 2)}-${Math.min(4, y(0) - y(v))}h${an - 2 * Math.min(4, an / 2)}q${Math.min(4, an / 2)} 0 ${Math.min(4, an / 2)} ${Math.min(4, y(0) - y(v))}V${y(0)}z" fill="var(${c})"/>` : '';
   sv.setAttribute('viewBox', `0 0 ${W} ${HH}`);
@@ -367,7 +369,7 @@ document.addEventListener('change', e => { Cambio[e.target.dataset.i]?.(e.target
 document.addEventListener('focusin', e => { if (e.target.matches('.can input,.pre')) setTimeout(() => e.target.select?.(), 0); });
 document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; if (enterCodigo(e.target)) return; if (e.target.id === 'bv') { const l = buscaProd(U.q); if (l.length === 1) { U.q = e.target.value = ''; A.tocar(l[0].id); avisoHoja(`${l[0].n} agregado.`, 1800); } } else e.target.blur(); });
 for (const ev of ['pointermove', 'pointerdown']) $('#vista').addEventListener(ev, e => { const g = e.target.dataset?.g; if (g != null) leyenda(grupos[g]); });
-let _w = 0; new ResizeObserver(() => { const w = $('#vista').clientWidth; if (w !== _w) { _w = w; if (U.tab === 'balance' && U.seg === 'est' && $('#g1')) dibujaGraf(S.recs.filter(r => pasa(r))); } }).observe($('#vista'));
+let _w = 0; new ResizeObserver(() => { const w = $('#vista').clientWidth; if (w !== _w) { _w = w; if ($('#g1')) V[U.tab].pinta(); } }).observe($('#vista'));
 
 /* ---------- dibujar ---------- */
 let clave = '';

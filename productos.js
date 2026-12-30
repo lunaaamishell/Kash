@@ -143,7 +143,7 @@ H.producto = {
   ${id && tiendas().length > 1 ? `<p class="sua">${tiendas().map(t => `${esc(t.n)}: ${cantTxt(stockDe(id, t.id))}`).join(', ')}</p>` : ''}${id ? `<details><summary>Ver entradas y salidas</summary>${kardex(id)}</details>${inv ? `<button class="bt r w" data-a="archivar" data-v="${esc(id)}">Eliminar producto</button>` : ''}` : ''}`;
   },
   p: () => puede('inventario') ? '<button class="bt p w" data-a="okProducto">Guardar producto</button>' : '<button class="bt w" data-a="cerrar">Cerrar</button>',
-  ini() { pintaFotoP(); pintaUbi(); pintaLugares(); pintaPres(); pintaSpecs(); if (X.cod) verCodigo(); if (!puede('inventario')) $$('.hc input,.hc select,.hc textarea,.hc button:not(.zoom)', pila.at(-1).d).forEach(e => e.disabled = true); }
+  ini() { pintaFotoP(); pintaUbi(); pintaLugares(); pintaPres(); pintaSpecs(); if (X.cod) verCodigo(); else camSola(pila.at(-1).d); if (!puede('inventario')) $$('.hc input,.hc select,.hc textarea,.hc button:not(.zoom)', pila.at(-1).d).forEach(e => e.disabled = true); }
 };
 // Otra: deja escribir una categoría propia. Las opciones salen de los productos, así que la nueva aparece sola al guardar.
 A.catNueva = () => { const i = $('#p-k'); i.value = ''; i.placeholder = 'Escribe la categoría nueva'; $('#p-kn').hidden = false; i.focus(); };

@@ -31,7 +31,7 @@ function codigoEn(ctx, c) {
 let codNuevo = '', alCrear = null;
 const noEsta = (c, ctx) => `<div class="tt"><b>El código ${esc(c)} no está en tu inventario</b>${puede('inventario') ? `<button class="bt p w" data-a="crearCod" data-v="${esc(c)}" data-c="${ctx}">${ic('add')}Crear producto con este código</button>` : '<span class="sua">Pídele al dueño que lo agregue.</span>'}</div>`;
 H.nocod = { t: () => 'Código nuevo', h: a => noEsta(a.c, a.ctx), p: () => '<button class="bt w" data-a="cerrar">Cancelar</button>' };
-A.crearCod = (c, b) => { const ctx = b.dataset.c; cerrar(); codNuevo = E.mano === c ? limpiaCod(c) : c; alCrear = { ctx, c }; abrir('producto'); };
+A.crearCod = (c, b) => { const ctx = b.dataset.c; if (pila.at(-1)?.nom === 'nocod') cerrar(); else cierraCam(); codNuevo = c; alCrear = { ctx, c }; abrir('producto'); };
 A.codPropio = (_, b) => { const f = () => { $('#p-b').value = nuevoCodigo($('#p-k').value, $('#p-n').value); verCodigo(); }; $('#p-b').value.trim() ? dosToques(b, f, 'Ya tiene código. Toca otra vez para cambiarlo') : f(); };
 A.guardaImprime = () => { if (!$('#p-b').value.trim()) return avisoHoja('Primero ponle un código.'); const id = A.okProducto(); if (id) abrir('etiquetas', id); };
 I.codP = e => { const c = limpiaCod(e.value); if (c !== e.value) e.value = c; clearTimeout(I.codP.t); I.codP.t = setTimeout(verCodigo, 350); };
@@ -45,55 +45,72 @@ async function verCodigo() {
 }
 
 /* ---------- escáner ---------- */
-let E = { ctx: 'venta', uno: false, ult: [] }, sinCam = ls.get('sincam', 0), sonido = null;
+let E = { ctx: 'venta', uno: false, ult: [] }, sinCam = ls.get('sincam', 0), sonido = null, camUsada = false;
 const pip = (bien = true) => { try { navigator.vibrate?.(bien ? 60 : [40, 60, 40]); } catch { } try { const o = sonido.createOscillator(), g = sonido.createGain(); o.frequency.value = bien ? 1400 : 420; g.gain.value = .12; o.connect(g).connect(sonido.destination); o.start(); o.stop(sonido.currentTime + (bien ? .08 : .2)); } catch { } };
-A.escanear = v => {
-  try { sonido ||= new AudioContext(); sonido.resume(); } catch { }
-  E = { ctx: v, uno: v === 'campo' || v === 'inv', ult: [], c: '', t: 0, vez: '' }; abrir('escaner');
-};
-H.escaner = {
-  alta: true, t: () => 'Escanear código',
-  h: () => `<div class="visor" id="es-v"><video id="es-video" playsinline muted aria-label="Cámara"></video><span class="mira"></span><p id="es-m">Abriendo cámara…</p><button class="bt" id="es-luz" data-a="luz" hidden>Linterna</button></div><div id="es-u" role="status"></div><p class="sua" id="es-n" hidden></p><label class="bt w" id="es-fb" for="es-f">${ic('img')}Tomar foto del código</label><input type="file" id="es-f" data-i="fotoCod" accept="image/*" capture="environment" class="oculto"><div class="campo"><label for="es-c">O escribe el código</label><div class="fila"><input id="es-c" class="g" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="bt" data-a="codMano">Usar</button></div></div>`,
-  p: () => '<button class="bt p w" data-a="cerrar">Listo</button>',
-  ini(_, d) { camara(d); }, fin() { E.para?.(); E.para = null; }
-};
-function sinCamara(d) {
-  $('#es-v', d).hidden = true; $('#es-fb', d).classList.add('a');
-  const n = $('#es-n', d); n.hidden = false; n.innerHTML = 'No se pudo abrir la cámara en vivo. Toma la foto de cerca, con buena luz y el código derecho. Para escanear en vivo, permite la cámara para esta app en los ajustes del celular. <button data-a="otraCam" style="color:var(--azu);font-weight:500;min-height:32px">Intentar con la cámara</button>';
+// La cámara sale en un recuadro debajo de la casilla, sin tapar la página. Solo se lee lo que se ve dentro del recuadro.
+const cierraCam = () => { const e = E; E = { ctx: '', ult: [] }; e.para?.(); if (e.el) { e.el.remove(); e.ojo?.disconnect(); if (e.b) marca(e.b, false); } };
+function abreCam(ctx, b, auto) {
+  cierraCam(); const d = document.createElement('div'); d.className = 'lec';
+  d.innerHTML = `<div class="visor" id="es-v"><video id="es-video" playsinline muted aria-label="Cámara"></video><span class="mira"></span><p id="es-m">Abriendo cámara…</p><button class="bt" id="es-luz" data-a="luz" hidden>Linterna</button><button class="cx" data-a="camX" aria-label="Cerrar la cámara">${ic('x')}</button></div><div id="es-u" role="status"></div><p class="sua" id="es-n" hidden></p><label class="bt w" id="es-fb" for="es-f" hidden>${ic('img')}Tomar foto del código</label><input type="file" id="es-f" data-i="fotoCod" accept="image/*" capture="environment" class="oculto" aria-label="Foto del código">`;
+  b.closest('.barra,.fila').after(d); marca(b, true); E = { ctx, uno: ctx === 'campo' || ctx === 'inv', ult: [], c: '', t: 0, vez: '', el: d, b, auto, prof: pila.length }; if (!auto) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); camara(d);
 }
-A.otraCam = () => { sinCam = 0; ls.set('sincam', null); refresca(); };
+A.escanear = (v, b = $(`[data-a=escanear][data-v=${v}]`, pila.at(-1)?.d || document)) => {
+  if (!b) return;
+  try { sonido ||= new AudioContext(); sonido.resume(); } catch { }
+  if (v === 'campo') ls.set('camauto', 1); if (E.ctx === v && E.el?.isConnected) return cierraCam(); document.activeElement?.blur(); abreCam(v, b);
+};
+A.camX = () => { if (E.ctx === 'campo') ls.set('camauto', 0); cierraCam(); };
+// En un producto sin código, el recuadro se abre solo al llegar a esa parte (si ya había dado permiso) y se pausa al pasar de largo.
+async function camSola(d) {
+  const b = $('[data-a=escanear][data-v=campo]', d), f = b?.closest('.fila'); if (!f || ls.get('camauto', 1) === 0 || !puede('inventario') || !navigator.mediaDevices?.getUserMedia || !('IntersectionObserver' in window)) return;
+  if (!camUsada) { try { if ((await navigator.permissions.query({ name: 'camera' })).state !== 'granted') return; } catch { return; } } if (!d.isConnected) return;
+  let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (!d.isConnected) return o.disconnect(); if (l.at(-1).isIntersecting) t = setTimeout(() => { if (d.isConnected && pila.at(-1)?.d === d && !document.hidden && !$('#p-b').value.trim() && ls.get('camauto', 1) !== 0 && !E.el?.isConnected) abreCam('campo', b, true); }, 450); }, { threshold: 1 }); o.observe(f);
+}
+function sinCamara(d) {
+  $('#es-v', d).hidden = true; const f = $('#es-fb', d), n = $('#es-n', d); f.hidden = false; f.classList.add('a');
+  n.hidden = false; n.innerHTML = 'No se pudo abrir la cámara. Permítela para esta app en los ajustes del celular, o toma la foto de cerca y con buena luz. <button data-a="otraCam" style="color:var(--azu);font-weight:500;min-height:40px">Intentar otra vez</button> <button data-a="camX" style="color:var(--azu);font-weight:500;min-height:40px;margin-left:14px">Cerrar</button>';
+}
+A.otraCam = () => { sinCam = 0; ls.set('sincam', null); if (E.el) abreCam(E.ctx, E.b); };
 async function camara(d) {
-  if (!navigator.mediaDevices?.getUserMedia || sinCam >= 2) return sinCamara(d);
-  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
-  catch { ls.set('sincam', ++sinCam); if (d.isConnected) sinCamara(d); return; }
+  const yo = E; if (!navigator.mediaDevices?.getUserMedia || sinCam >= 2) return sinCamara(d);
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
+  catch { ls.set('sincam', ++sinCam); if (d.isConnected) yo.auto ? cierraCam() : sinCamara(d); return; }
   let viva = true; const para = () => { viva = false; st.getTracks().forEach(t => t.stop()); };
-  if (!d.isConnected) return para();
-  E.para = para; sinCam = 0; ls.set('sincam', null);
-  const v = $('#es-video', d), tr = st.getVideoTracks()[0]; v.srcObject = st; try { await v.play(); } catch { }
-  $('#es-m', d).textContent = 'Pon el código dentro del recuadro'; if (tr.getCapabilities?.().torch) { const b = $('#es-luz', d); b.hidden = false; E.luz = on => tr.applyConstraints({ advanced: [{ torch: on }] }); }
+  if (!d.isConnected || E !== yo) return para();
+  yo.para = para; sinCam = 0; camUsada = true; ls.set('sincam', null);
+  const v = $('#es-video', d), tr = st.getVideoTracks()[0], fb = $('#es-fb', d), t0 = Date.now(); v.srcObject = st; try { await v.play(); } catch { }
+  $('#es-m', d).textContent = 'Pon el código aquí'; if (tr.getCapabilities?.().torch) { const b = $('#es-luz', d); b.hidden = false; yo.luz = on => tr.applyConstraints({ advanced: [{ torch: on }] }); }
   let lee; try { lee = await lectorVivo(); } catch (e) { para(); avisoHoja(e.message); return sinCamara(d); }
-  while (viva && d.isConnected) { if (v.videoWidth) { let c = ''; try { c = await lee(v); } catch { } if (viva && c) visto(c); } await dormir(90); }
+  // Se apaga sola si abren otra hoja, cambian de pestaña o salen de la app. Si el recuadro deja de verse queda en pausa, y sigue al volver.
+  let lejos = false, fuera = 0; yo.ojo?.disconnect(); if ('IntersectionObserver' in window) { yo.ojo = new IntersectionObserver(l => { lejos = !l.at(-1).isIntersecting; if (!lejos && yo.pausa && E === yo) { yo.pausa = false; camara(d); } }); yo.ojo.observe(d); }
+  while (viva && d.isConnected && pila.length === yo.prof && !document.hidden) {
+    if (lejos) { if (!fuera) fuera = Date.now(); if (Date.now() - fuera > 1500) { para(); yo.para = null; yo.pausa = true; $('#es-m', d).textContent = 'Abriendo cámara…'; return; } } else fuera = 0;
+    if (v.videoWidth && !lejos) { let c = ''; try { c = await lee(v); } catch { } if (viva && c) visto(c); } if (fb.hidden && Date.now() - t0 > 12000 && !yo.ult.length) fb.hidden = false; await dormir(90);
+  }
+  if (E === yo) cierraCam(); else para();
 }
 A.luz = (_, b) => { E.on = !E.on; E.luz?.(E.on)?.catch?.(() => { }); marca(b, E.on); };
+// Parte del video que de verdad se ve en el recuadro (el resto queda recortado y no se lee).
+function visible(v) { const r = v.getBoundingClientRect(), e = Math.max(r.width / v.videoWidth, r.height / v.videoHeight) || 1, w = Math.min(v.videoWidth, r.width / e), h = Math.min(v.videoHeight, r.height / e); return [(v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h]; }
 async function lectorVivo() {
-  if ('BarcodeDetector' in window) try { const b = new BarcodeDetector(); await b.detect(document.createElement('canvas')).catch(() => { }); const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('ean_13')) return async v => (await b.detect(v))[0]?.rawValue || ''; } catch { }
-  await cargarZxing(); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), r = lectorZ(); let k = 0;
-  return v => { // recorte del centro, alternando cerca y lejos
-    const f = [.62, .9, .45][k++ % 3], w = v.videoWidth * Math.min(1, f + .1), h = v.videoHeight * f, e = Math.min(1, 900 / w); c.width = Math.round(w * e); c.height = Math.round(h * e);
-    g.drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, c.width, c.height); return leeLienzo(r, c);
-  };
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), corta = (v, f, max) => { const [x, y, w, h] = visible(v), a = w * f, b = h * Math.min(1, f + .15), e = Math.min(1, max / a); c.width = Math.round(a * e); c.height = Math.round(b * e); g.drawImage(v, x + (w - a) / 2, y + (h - b) / 2, a, b, 0, 0, c.width, c.height); };
+  if ('BarcodeDetector' in window) try { const b = new BarcodeDetector(); await b.detect(document.createElement('canvas')).catch(() => { }); const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('ean_13')) return async v => { corta(v, 1, 1400); return (await b.detect(c))[0]?.rawValue || ''; }; } catch { }
+  await cargarZxing(); const r = lectorZ(); let k = 0;
+  return v => { corta(v, [1, .78, .55][k++ % 3], 1000); return leeLienzo(r, c); }; // alterna cerca y lejos
 }
+// Un QR de fábrica casi siempre trae un enlace: si adentro viene el número del producto se usa ese, y si no, no sirve como código.
+function deQr(c) { if (c.length <= 24 && !/[\s:/?]/.test(c)) return c; for (const x of c.match(/\d{8,14}/g) || []) { const y = x.length === 14 ? x.slice(1) : x; if (ean(y) || ean(y.padStart(13, '0'))) return y; } return ''; }
 // En vivo se pide leer dos veces lo mismo, y que el código salga de cuadro antes de sumarlo otra vez.
 function visto(c) { const t = Date.now(); if (c === E.c && t - E.t < 1300) { E.t = t; return; } if (E.vez !== c) { E.vez = c; return; } E.vez = ''; E.c = c; E.t = t; recibe(c); }
-function recibe(c) {
-  c = String(c).trim(); if (!c) return; const { ctx, uno } = E;
-  const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && (faltaPrecio(ctx === 'k' ? K : C, pr) || faltaCant(ctx === 'k' ? K : C, pr)); if (sinP || uno && (ctx === 'campo' || pr)) { pip(); cerrar(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(r.n); return; }
-  const r = codigoEn(ctx, c), u = $('#es-u'); pip(!!r);
+function recibe(t) {
+  t = String(t).trim(); if (!t) return; const { ctx, uno } = E, c = porCodigo(t) ? t : deQr(t); if (!c) { pip(false); return avisoHoja('Ese QR es un enlace y no trae el número del producto. Usa el código de barras de rayitas.', 5000); }
+  const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && (faltaPrecio(ctx === 'k' ? K : C, pr) || faltaCant(ctx === 'k' ? K : C, pr));
+  if (sinP || uno && (ctx === 'campo' || pr)) { pip(); cierraCam(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(pr && pr.id !== X.id ? `Ese código ya es de ${pr.n}.` : r.n); return; }
+  const r = codigoEn(ctx, c), u = $('#es-u'); pip(!!r); if (!u) return;
   if (!r) { u.innerHTML = noEsta(c, ctx); return; }
-  E.ult = [r, ...E.ult.filter(x => x.n !== r.n)].slice(0, 4);
+  E.ult = [r, ...E.ult.filter(x => x.n !== r.n)].slice(0, 2);
   u.innerHTML = E.ult.map((x, i) => `<div class="li"><b${i ? ' style="font-weight:500"' : ''}>${esc(x.n)}</b><span class="to num azu">${cantTxt(x.q)}</span></div>`).join('');
 }
-A.codMano = () => { const e = $('#es-c'), v = e.value.trim(), c = E.ctx === 'campo' ? limpiaCod(v) : v; if (!c) return avisoHoja('Escribe el código.'); e.value = ''; E.mano = c; recibe(c); };
 Cambio.fotoCod = async e => {
   const f = e.files[0]; if (!f) return; const t = $('#es-fb'), h = t.innerHTML; t.textContent = 'Leyendo código…';
   try { const c = await leerCodigo(f); if (t.isConnected) c ? recibe(c) : (pip(false), avisoHoja('No se ve bien el código. Acércate, con buena luz, y toma otra foto.', 5000)); } catch (er) { avisoHoja(er?.message || 'No se pudo leer el código.'); }
@@ -103,7 +120,7 @@ Cambio.fotoCod = async e => {
 /* ---------- lector Bluetooth o USB: escribe muy rápido y termina con Enter ---------- */
 const CTX_HOJA = { cobrar: 'k', compra: 'x', conteo: 'x', traslado: 'x', producto: 'campo', etiquetas: 'et' };
 function delLector(c) {
-  const h = pila.at(-1)?.nom; if (h === 'escaner') return recibe(c);
+  const h = pila.at(-1)?.nom;
   const ctx = h ? CTX_HOJA[h] : U.tab === 'inv' ? 'inv' : 'venta'; if (!ctx) return avisoHoja('Cierra esta ventana para escanear.');
   const r = codigoEn(ctx, c); if (!r) return abrir('nocod', { c, ctx }); if (ctx !== 'inv') avisoHoja(r.q ? `${r.n}: ${cantTxt(r.q)}` : r.n, 1800);
 }
@@ -115,7 +132,6 @@ document.addEventListener('keydown', e => {
 }, true);
 // Enter dentro de un buscador: si es un código, lo usa de una vez.
 function enterCodigo(e) {
-  if (e.id === 'es-c') { A.codMano(); return true; }
   const ctx = { bv: 'venta', bi: 'inv', 'cb-b': 'k', 'x-b': 'x', 'et-b': 'et' }[e.id], c = e.value.trim(); if (!ctx || !c) return false;
   if (!porCodigo(c) && !/^\d{7,14}$/.test(c)) return false;
   e.value = ''; I[e.dataset.i]?.(e); const r = codigoEn(ctx, c); if (!r) abrir('nocod', { c, ctx }); else if (ctx !== 'inv') avisoHoja(r.q ? `${r.n}: ${cantTxt(r.q)}` : r.n, 1800); return true;

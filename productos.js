@@ -92,51 +92,47 @@ I.spec = e => { X.specs[e.dataset.k][e.dataset.c] = e.value; };
 A.spMas = v => { X.specs.push({ k: v, v: '' }); pintaSpecs(); const k = X.specs.length - 1; $((v ? '#sp-v' : '#sp-k') + k).focus(); };
 A.spQuita = v => { X.specs.splice(v, 1); pintaSpecs(); };
 /* ---------- marcas ----------
-   Botones: los de MARCAS o los que deje el negocio en Más, Agregar marcas (conf.marcas). Al escribir se buscan también las que ya usan los productos.
+   Lista: la de MARCAS o la que deje el negocio en Más, Agregar marcas (conf.marcas), más las que ya usan los productos.
    “offi esco” y “Offi-Esco” son la misma: se comparan sin tildes, espacios ni guiones, y queda como está en la lista. */
 const MARCAS = ['Arcoíris', 'Benssini', 'Colbón', 'Discovery', 'Doricolor', 'Grafi', 'Grafitos', 'Keepermate', 'Kiut', 'Kores', 'Marfil', 'Mi Trencito', 'Norma', 'Offi-Esco', 'Paper Mate', 'Payasito', 'Pelikan', 'Primavera', 'Scribe', 'Sipega', 'Triz'];
 const claveMa = s => norm(s).replace(/[^a-z0-9]/g, ''), ordenMa = l => l.sort((a, b) => a.localeCompare(b, 'es')), botonesMa = () => ordenMa([...(S.conf.marcas || MARCAS)]);
 const marcas = () => { const m = new Map(); for (const x of [...botonesMa(), ...productos().map(p => p.marca)]) { const k = claveMa(x); if (k && !m.has(k)) m.set(k, x); } return ordenMa([...m.values()]); };
 const marcaOk = t => { t = String(t || '').trim().replace(/\s+/g, ' '); const k = claveMa(t); return k && marcas().find(x => claveMa(x) === k) || t; };
 const esBotonMa = t => botonesMa().some(x => claveMa(x) === claveMa(t));
-// abre: al tocar la casilla salen todos los botones, aunque ya haya una marca puesta
-function pintaMarcas(abre) {
-  const c = $('#p-ms'), i = $('#p-ma'); if (!c) return; if (!puede('inventario')) return c.innerHTML = '';
-  const k = claveMa(i.value), todas = marcas(), ya = todas.find(x => claveMa(x) === k), b = x => `<button type="button" data-a="pMarca" data-v="${esc(x)}">${esc(x)}</button>`;
-  const l = !k || abre ? botonesMa().filter(x => claveMa(x) !== k) : [...todas.filter(x => claveMa(x).startsWith(k)), ...todas.filter(x => { const y = claveMa(x); return !y.startsWith(k) && y.includes(k); })].filter(x => x !== ya || i.value !== x).slice(0, 8);
-  c.innerHTML = l.map(b).join('') + (k.length > 1 && (ya || !l.length) && !esBotonMa(i.value) ? `<button type="button" class="nue" data-a="marcaBoton">${ic('add')}Poner “${esc(marcaOk(i.value))}” como botón</button>` : '');
+// Nada de botones fijos: las marcas salen solo mientras se escribe, primero las que empiezan así.
+function pintaMarcas() {
+  const c = $('#p-ms'), i = $('#p-ma'); if (!c) return; const k = claveMa(i.value); if (!k || !puede('inventario')) return c.innerHTML = '';
+  const t = marcas(), l = [...t.filter(x => claveMa(x).startsWith(k)), ...t.filter(x => { const y = claveMa(x); return !y.startsWith(k) && y.includes(k); })].filter(x => x !== i.value).slice(0, 8);
+  c.innerHTML = l.map(x => `<button type="button" data-a="pMarca" data-v="${esc(x)}">${esc(x)}</button>`).join('');
 }
 A.pMarca = v => { const i = $('#p-ma'); i.value = v; i.blur(); $('#p-ms').innerHTML = ''; };
 I.marcaP = () => pintaMarcas();
-A.marcaBoton = () => { const n = ponBotones($('#p-ma').value); if (n.length) avisoHoja(`${n[0]} quedó como botón.`); A.pMarca(marcaOk($('#p-ma').value)); };
-document.addEventListener('focusin', e => { if (e.target.id === 'p-ma') pintaMarcas(!!e.target.value && !!marcas().find(x => x === e.target.value)); });
-document.addEventListener('focusout', e => { if (e.target.id === 'p-ma') { e.target.value = marcaOk(e.target.value); if (e.target.value && esBotonMa(e.target.value)) setTimeout(() => { if (document.activeElement?.id !== 'p-ma' && $('#p-ma')?.value) $('#p-ms').innerHTML = ''; }, 250); } });
+document.addEventListener('focusout', e => { if (e.target.id !== 'p-ma') return; e.target.value = marcaOk(e.target.value); setTimeout(() => { if (document.activeElement?.id !== 'p-ma' && $('#p-ms')) $('#p-ms').innerHTML = ''; }, 250); });
 // Recibe una o varias separadas por coma o renglón, y devuelve las que de verdad se agregaron.
 function ponBotones(t) {
   const l = botonesMa(), n = []; for (const x of String(t).split(/[,;\n]+/)) { const m = marcaOk(x).slice(0, 40), k = claveMa(m); if (!k || l.some(y => claveMa(y) === k)) continue; const f = m === m.toLowerCase() ? m.replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : m; l.push(f); n.push(f); }
   if (n.length) guardarConf({ marcas: ordenMa(l) }); return n;
 }
 H.marcas = {
-  alta: true, t: () => 'Agregar marcas', fin: () => pintaMarcas(),
-  h: () => `<p class="sua">Estas marcas salen como botones cuando agregas un producto.</p><div class="campo"><label for="ma-n">Marca nueva</label><div class="fila"><input id="ma-n" class="g" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Ej.: Faber-Castell"><button class="bt p" data-a="okMarca">Agregar</button></div><p class="sua">Si son varias, sepáralas con coma.</p></div><div class="campo"><span class="et" id="ma-t"></span><div class="sug mas" id="ma-l"></div></div><div class="campo" id="ma-o"></div>`,
+  alta: true, t: () => 'Agregar marcas',
+  h: () => `<p class="sua">Estas marcas te salen cuando vas escribiendo la marca de un producto.</p><div class="campo"><label for="ma-n">Marca nueva</label><div class="fila"><input id="ma-n" class="g" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Ej.: Faber-Castell"><button class="bt p" data-a="okMarca">Agregar</button></div><p class="sua">Si son varias, sepáralas con coma.</p></div><div class="campo"><span class="et" id="ma-t"></span><div class="sug mas" id="ma-l"></div></div><div class="campo" id="ma-o"></div>`,
   ini() { pintaListaMa(); $('#ma-n').addEventListener('keydown', e => { if (e.key === 'Enter') A.okMarca(); }); }
 };
 function pintaListaMa() {
-  const l = botonesMa(), o = marcas().filter(x => !esBotonMa(x)); $('#ma-t').textContent = `Botones (${l.length})`;
-  $('#ma-l').innerHTML = l.map(x => `<span>${esc(x)}<button data-a="quitaMarca" data-v="${esc(x)}" aria-label="Quitar ${esc(x)}">${ic('x')}</button></span>`).join('') || '<p class="sua">No hay botones. Agrega una marca.</p>';
-  $('#ma-o').innerHTML = o.length ? `<span class="et">Otras marcas de tus productos</span><p class="sua">Toca una para ponerla como botón.</p><div class="sug">${o.map(x => `<button data-a="sumaMarca" data-v="${esc(x)}">${ic('add')}${esc(x)}</button>`).join('')}</div>` : ''; $('#ma-o').hidden = !o.length;
+  const l = botonesMa(), o = marcas().filter(x => !esBotonMa(x)); $('#ma-t').textContent = `Marcas guardadas (${l.length})`;
+  $('#ma-l').innerHTML = l.map(x => `<span>${esc(x)}<button data-a="quitaMarca" data-v="${esc(x)}" aria-label="Quitar ${esc(x)}">${ic('x')}</button></span>`).join('') || '<p class="sua">No hay marcas. Agrega una.</p>';
+  $('#ma-o').innerHTML = o.length ? `<p class="sua">También te salen las que ya usan tus productos: ${esc(o.join(', '))}.</p>` : ''; $('#ma-o').hidden = !o.length;
 }
-A.okMarca = () => { const i = $('#ma-n'), t = i.value.trim(); if (!t) { i.focus(); return avisoHoja('Escribe la marca.'); } const n = ponBotones(t); if (!n.length) return avisoHoja('Esa marca ya está en los botones.'); i.value = ''; pintaListaMa(); avisoHoja(n.length === 1 ? `${n[0]} quedó como botón.` : `Quedaron ${n.length} marcas nuevas.`); };
-A.sumaMarca = v => { ponBotones(v); pintaListaMa(); };
-A.quitaMarca = v => { guardarConf({ marcas: botonesMa().filter(x => x !== v) }); pintaListaMa(); avisoHoja(`Quité el botón ${v}. Tus productos no cambian.`); };
+A.okMarca = () => { const i = $('#ma-n'), t = i.value.trim(); if (!t) { i.focus(); return avisoHoja('Escribe la marca.'); } const n = ponBotones(t); if (!n.length) return avisoHoja('Esa marca ya está.'); i.value = ''; pintaListaMa(); avisoHoja(n.length === 1 ? `${n[0]} quedó guardada.` : `Quedaron ${n.length} marcas nuevas.`); };
+A.quitaMarca = v => { guardarConf({ marcas: botonesMa().filter(x => x !== v) }); pintaListaMa(); avisoHoja(marcas().includes(v) ? `Quité ${v} de la lista, pero sigue saliendo porque la usan tus productos.` : `Quité ${v}.`); };
 
 H.producto = {
   alta: true, t: id => id ? 'Producto' : 'Nuevo producto', fin() { alCrear = null; },
   pre: id => { X = id ? { ...S.prods[id], id } : { uni: 'und', catal: true, cod: codNuevo }; X.codEsc = X.cod || ''; codNuevo = ''; X.pres ||= ''; X.ult = X.pres; X.fm = deProd(id, X); X.specs = (X.specs || []).map(s => ({ ...s })); },
   h: id => {
-    const inv = puede('inventario'), cs = [...new Set([...categorias(), ...CATS])].slice(0, 12); return `<div class="foto" id="p-fo"></div><input type="file" id="p-ff" data-i="fotoP" accept="image/*" class="oculto" aria-label="Foto del producto">
+    const inv = puede('inventario'), us = categorias(), cs = [...new Set([...us, ...CATS])].filter(c => norm(c) !== 'otro').slice(0, Math.max(12, us.length)).concat('Otro'); return `<div class="foto" id="p-fo"></div><input type="file" id="p-ff" data-i="fotoP" accept="image/*" class="oculto" aria-label="Foto del producto">
   ${campo('p-n', 'Nombre', `<input id="p-n" autocomplete="off" placeholder="Ej.: Cuaderno argollado 100 hojas" value="${esc(X.n || '')}">`)}
-  <div class="campo"><label for="p-ma">Marca (opcional)</label><input id="p-ma" data-i="marcaP" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Escribe o toca una" value="${esc(X.marca || '')}"><div class="sug" id="p-ms"></div></div>
+  <div class="campo"><label for="p-ma">Marca (opcional)</label><input id="p-ma" data-i="marcaP" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Ej.: Norma" value="${esc(X.marca || '')}"><div class="sug" id="p-ms"></div></div>
   <div id="p-pr" style="display:grid;gap:14px"></div>
   <div class="campo"><span class="et">Especificaciones (opcional)</span><div id="p-es"></div></div>
   <div class="campo"><label for="p-k">Categoría</label><input id="p-k" autocomplete="off" value="${esc(X.cat || '')}" placeholder="Ej.: Cuadernos">${inv ? `<div class="sug">${cs.map(c => `<button data-a="pCat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}</div>
@@ -147,7 +143,7 @@ H.producto = {
   ${id && tiendas().length > 1 ? `<p class="sua">${tiendas().map(t => `${esc(t.n)}: ${cantTxt(stockDe(id, t.id))}`).join(', ')}</p>` : ''}${id ? `<details><summary>Ver entradas y salidas</summary>${kardex(id)}</details>${inv ? `<button class="bt r w" data-a="archivar" data-v="${esc(id)}">Eliminar producto</button>` : ''}` : ''}`;
   },
   p: () => puede('inventario') ? '<button class="bt p w" data-a="okProducto">Guardar producto</button>' : '<button class="bt w" data-a="cerrar">Cerrar</button>',
-  ini() { pintaFotoP(); pintaUbi(); pintaLugares(); if (!$('#p-ma').value) pintaMarcas(); pintaPres(); pintaSpecs(); if (X.cod) verCodigo(); if (!puede('inventario')) $$('.hc input,.hc select,.hc textarea,.hc button:not(.zoom)', pila.at(-1).d).forEach(e => e.disabled = true); }
+  ini() { pintaFotoP(); pintaUbi(); pintaLugares(); pintaPres(); pintaSpecs(); if (X.cod) verCodigo(); if (!puede('inventario')) $$('.hc input,.hc select,.hc textarea,.hc button:not(.zoom)', pila.at(-1).d).forEach(e => e.disabled = true); }
 };
 A.okProducto = () => {
   leeP(); const f = X.fm, s = X.pres === 'suelto', n = $('#p-n').value.trim();

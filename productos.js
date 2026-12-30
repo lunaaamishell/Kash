@@ -98,7 +98,7 @@ H.producto = {
   alta: true, t: id => id ? 'Producto' : 'Nuevo producto', fin() { alCrear = null; },
   pre: id => { X = id ? { ...S.prods[id], id } : { uni: 'und', catal: true, cod: codNuevo }; X.codEsc = X.cod || ''; codNuevo = ''; X.pres ||= ''; X.ult = X.pres; X.fm = deProd(id, X); X.specs = (X.specs || []).map(s => ({ ...s })); },
   h: id => {
-    const inv = puede('inventario'), cs = [...new Set([...categorias(), ...CATS])].slice(0, 12), ms = marcas().slice(0, 10); return `<div class="foto"><span class="mi" id="p-fv" style="background:${colorDe(X.cat || X.n)}">${fotoHtml(X)}</span><div style="flex:1;display:grid;gap:8px"><label class="bt" for="p-ff">${ic('img')}<span id="p-ft">${X.foto ? 'Cambiar foto' : 'Poner foto'}</span></label><input type="file" id="p-ff" data-i="fotoP" accept="image/*" class="oculto">${X.foto ? '<button class="bt r" data-a="sinFoto">Quitar foto</button>' : ''}</div></div>
+    const inv = puede('inventario'), cs = [...new Set([...categorias(), ...CATS])].slice(0, 12), ms = marcas().slice(0, 10); return `<div class="foto" id="p-fo"></div><input type="file" id="p-ff" data-i="fotoP" accept="image/*" class="oculto" aria-label="Foto del producto">
   ${campo('p-n', 'Nombre', `<input id="p-n" autocomplete="off" placeholder="Ej.: Cuaderno argollado 100 hojas" value="${esc(X.n || '')}">`)}
   <div class="campo"><label for="p-ma">Marca (opcional)</label><input id="p-ma" autocomplete="off" value="${esc(X.marca || '')}">${inv && ms.length ? `<div class="sug">${ms.map(c => `<button data-a="pMarca" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}</div>
   <div id="p-pr" style="display:grid;gap:14px"></div>
@@ -110,7 +110,7 @@ H.producto = {
   ${id && tiendas().length > 1 ? `<p class="sua">${tiendas().map(t => `${esc(t.n)}: ${cantTxt(stockDe(id, t.id))}`).join(', ')}</p>` : ''}${id ? `<details><summary>Ver entradas y salidas</summary>${kardex(id)}</details>${inv ? `<button class="bt r w" data-a="archivar" data-v="${esc(id)}">Eliminar producto</button>` : ''}` : ''}`;
   },
   p: () => puede('inventario') ? '<button class="bt p w" data-a="okProducto">Guardar producto</button>' : '<button class="bt w" data-a="cerrar">Cerrar</button>',
-  ini() { pintaPres(); pintaSpecs(); if (X.cod) verCodigo(); if (!puede('inventario')) $$('.hc input,.hc select,.hc textarea,.hc button', pila.at(-1).d).forEach(e => e.disabled = true); }
+  ini() { pintaFotoP(); pintaPres(); pintaSpecs(); if (X.cod) verCodigo(); if (!puede('inventario')) $$('.hc input,.hc select,.hc textarea,.hc button:not(.zoom)', pila.at(-1).d).forEach(e => e.disabled = true); }
 };
 A.okProducto = () => {
   leeP(); const f = X.fm, s = X.pres === 'suelto', n = $('#p-n').value.trim();
@@ -119,7 +119,7 @@ A.okProducto = () => {
   const cod = $('#p-b').value.trim(), rep = cod && productos().find(p => p.cod && mismoCod(p.cod, cod) && p.id !== X.id), ac = alCrear; if (rep) return avisoHoja(`Ese código ya es de ${rep.n}.`); if (cod && cod !== X.codEsc && limpiaCod(cod) !== cod) return avisoHoja('El código con letras lleva máximo 8, sin ñ ni tildes.');
   const id = X.id || uid(), nuevo = !X.id, act = nuevo ? 0 : stockDe(id, tienda()), abre = s ? (f.np || 0) * f.u : 0, meta = (f.q === '' ? act : f.q) + abre, dif = Math.round((meta - act) * 1000) / 1000;
   const pc = $('#p-c') ? (s ? Math.round(f.c / f.u * 100) / 100 : f.c) : X.pc || 0;
-  const p = { n, marca: $('#p-ma').value.trim(), pv: f.v, pm: f.m, mq: f.m ? f.mq : 0, pc, pres: X.pres, paq: X.pres ? f.u || 0 : 0, specs: X.specs.map(x => ({ k: x.k.trim(), v: x.v.trim() })).filter(x => x.v), cat: $('#p-k').value.trim(), cod, min: f.i || 0, uni: X.pres === 'paq' ? 'paquete' : X.pres || !X.uni || X.uni === 'paquete' ? 'und' : X.uni, desc: $('#p-d').value.trim(), foto: X.foto || '', catal: $('#p-g').checked, libre: $('#p-l').checked, f: X.f || ahora(), ...(X.gan ? { gan: X.gan } : {}) };
+  const p = { n, marca: $('#p-ma').value.trim(), pv: f.v, pm: f.m, mq: f.m ? f.mq : 0, pc, pres: X.pres, paq: X.pres ? f.u || 0 : 0, specs: X.specs.map(x => ({ k: x.k.trim(), v: x.v.trim() })).filter(x => x.v), cat: $('#p-k').value.trim(), cod, min: f.i || 0, uni: X.pres === 'paq' ? 'paquete' : X.pres || !X.uni || X.uni === 'paquete' ? 'und' : X.uni, desc: $('#p-d').value.trim(), foto: X.foto || '', ...(X.foto && X.enc ? { enc: X.enc } : {}), catal: $('#p-g').checked, libre: $('#p-l').checked, f: X.f || ahora(), ...(X.gan ? { gan: X.gan } : {}) };
   guardar('productos', id, p);
   if (dif) guardarRec({ t: 'ajuste', f: ahora(), s: tienda(), motivo: abre ? `${cantTxt(f.np)} ${f.np === 1 ? 'paquete abierto' : 'paquetes abiertos'} de ${cantTxt(f.u)}` : nuevo ? 'Inventario inicial' : 'Corrección a mano', items: [{ p: id, n: nomVenta(p), q: dif }], an: false });
   clave = ''; cerrar(); if (nuevo && ac && ac.ctx !== 'inv' && cod) codigoEn(ac.ctx, cod);

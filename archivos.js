@@ -97,15 +97,16 @@ async function dibujarCatalogo(ps, o, sinFotos) {
   const POR = 6, W = 1080, pag = [], F = MC.texto, D = MC.letra, tot = Math.ceil(ps.length / POR);
   const caben = (g, t, w, max) => { const o = []; let l = ''; for (const p of t.split(/\s+/)) { const x = l ? l + ' ' + p : p; if (l && g.measureText(x).width > w) { o.push(l); l = p; } else l = x; } o.push(l); if (o.length > max) { o.length = max; o[max - 1] += '…'; } return o.map(x => { while (x.length > 2 && g.measureText(x).width > w) x = x.slice(0, -2) + '…'; return x; }); };
   for (let k = 0; k < tot; k++) {
-    const H = 276 + Math.ceil(Math.min(POR, ps.length - k * POR) / 2) * 388, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+    const l = ps.slice(k * POR, k * POR + POR), fs = []; for (let i = 0; i < l.length; i += 2) fs.push(!sinFotos && [l[i], l[i + 1]].some(p => p?.foto && FU[p.foto]) ? 468 : 200); // las fotos van en cuadro, igual que en Vender
+    const H = 276 + fs.reduce((a, h) => a + h + 142, 0), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = MC.amarillo; g.fillRect(0, 0, W, 188); feston(g, 0, 187.5, W, 21); g.fillStyle = MC.tinta; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
     const lg = S.conf.logo && !sinFotos ? await cargarImg(S.conf.logo) : null; if (lg) { const e = Math.min(110 / lg.height, 700 / lg.width); g.drawImage(lg, (W - lg.width * e) / 2, 28, lg.width * e, lg.height * e); } else { g.font = `850 76px ${D}`; g.fillText(caben(g, negocioN(), 960, 1)[0], W / 2, 104); }
     g.font = `600 32px ${F}`; g.fillText(caben(g, o.nota || 'Catálogo de productos', 960, 1)[0], W / 2, 158); g.textAlign = 'left';
-    const cw = 468, ch = 372, l = ps.slice(k * POR, k * POR + POR);
+    const cw = 468;
     for (let i = 0; i < l.length; i++) {
-      const p = l[i], x = 56 + (i % 2) * (cw + 32), y = 236 + Math.floor(i / 2) * (ch + 16), ih = 246, im = p.foto && !sinFotos ? await cargarImg(p.foto) : null;
-      g.save(); g.beginPath(); g.roundRect ? g.roundRect(x, y, cw, ih, 10) : g.rect(x, y, cw, ih); g.clip(); g.fillStyle = im ? '#f3f3ef' : colorDe(p.cat || p.n); g.fillRect(x, y, cw, ih);
-      if (im) { const e = Math.max(cw / im.width, ih / im.height); g.drawImage(im, x + (cw - im.width * e) / 2, y + (ih - im.height * e) / 2, im.width * e, im.height * e); }
+      const p = l[i], x = 56 + (i % 2) * (cw + 32), f = i >> 1, y = 236 + fs.slice(0, f).reduce((a, h) => a + h + 142, 0), ih = fs[f], im = p.foto && !sinFotos ? await cargarImg(p.foto) : null;
+      g.save(); g.beginPath(); g.roundRect ? g.roundRect(x, y, cw, ih, 10) : g.rect(x, y, cw, ih); g.clip(); g.fillStyle = colorDe(p.cat || p.n); g.fillRect(x, y, cw, ih);
+      if (im) pintaEnc(g, im, p.enc, x, y, cw);
       else { g.fillStyle = MC.tinta; g.font = `850 120px ${D}`; g.textAlign = 'center'; g.fillText(p.n.slice(0, 1).toUpperCase(), x + cw / 2, y + ih / 2 + 42); g.textAlign = 'left'; }
       g.restore(); g.fillStyle = MC.tinta; g.font = `650 30px ${F}`;
       const nm = caben(g, nomVenta(p), cw, 2), es = o.desc ? specsTxt(p) || p.desc : ''; nm.forEach((t, j) => g.fillText(t, x, y + ih + 36 + j * 33)); if (nm.length === 1 && es) { g.fillStyle = MC.gris; g.font = `450 25px ${F}`; g.fillText(caben(g, es, cw, 1)[0], x, y + ih + 69); }
@@ -253,7 +254,7 @@ const aNumero = v => { let s = String(v ?? '').replace(/[^\d.,-]/g, ''); if (/^-
 /* ---------- fotos y códigos ---------- */
 const abrirImg = f => new Promise((ok, mal) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { ok(i); setTimeout(() => URL.revokeObjectURL(u), 4000); }; i.onerror = () => mal(new Error('No se pudo abrir la foto.')); i.src = u; });
 const aLienzo = (im, max, giro) => { const e = Math.min(1, max / Math.max(im.width, im.height)), w = Math.round(im.width * e), h = Math.round(im.height * e), c = document.createElement('canvas'); c.width = giro ? h : w; c.height = giro ? w : h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); if (giro) { g.translate(h, 0); g.rotate(Math.PI / 2); } g.drawImage(im, 0, 0, w, h); return c; };
-async function subirFoto(file, max = 720) { const im = await abrirImg(file), b = await aBlob(aLienzo(im, max), 'image/jpeg', .82); return (await FOTOS.upload(b)).id; }
+async function subirFoto(file, max = 1200) { const im = await abrirImg(file), b = await aBlob(aLienzo(im, max), 'image/jpeg', .82); return (await FOTOS.upload(b)).id; }
 async function leerCodigo(file) {
   const im = await abrirImg(file);
   if ('BarcodeDetector' in window) try { const r = await new BarcodeDetector().detect(aLienzo(im, 1600)); if (r[0]) return r[0].rawValue; } catch { }

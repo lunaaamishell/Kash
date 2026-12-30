@@ -4,7 +4,7 @@
 const instalada = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;
 const esIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 // Botones que cambian datos: quien solo puede ver no los usa.
-const CAMBIA = /^(tocar|cobrar|finalizar|ok(Libre|Gasto|Ingreso|Caja|Cuadre|Compra|Conteo|Traslado|Producto|Deuda|Abono|Contacto|Negocio|Tienda|Miembro|Importar)|guardaImprime|archivarC?|quitaMiembro|editar(Venta|Mov)|anular|crearCod|codPropio|etCrear|reponer)$/;
+const CAMBIA = /^(tocar|cobrar|finalizar|ok(Libre|Gasto|Ingreso|Caja|Cuadre|Plan|Pasar|Compra|Conteo|Traslado|Producto|Deuda|Abono|Contacto|Negocio|Tienda|Miembro|Importar)|guardaImprime|archivarC?|quitaMiembro|editar(Venta|Mov)|anular|crearCod|codPropio|etCrear|reponer)$/;
 const dias = f => Math.round((deIso(hoy()) - deIso(f)) / 864e5);
 
 /* ---------- avisos de arriba ---------- */
@@ -31,7 +31,8 @@ const respaldoTxt = () => S.respaldo ? 'Última: ' + fechaLarga(S.respaldo).toLo
 const marcaRespaldo = () => { S.respaldo = hoy(); bd.meta('respaldo', S.respaldo); avisar(); };
 let REST = null;
 H.respaldo = {
-  viva: true, pre: () => { REST = null; }, t: () => 'Copia de seguridad',
+  viva: true, igual: true, // no se vuelve a pintar si nada cambió: se perdería el archivo que están eligiendo
+  pre: () => { REST = null; }, t: () => 'Copia de seguridad',
   h: () => { const hay = Object.keys(crudo.productos).length + Object.keys(crudo.movs).length; return `${S.modo === 'demo' ? '' : `<p>Guarda todo en un archivo: productos con fotos, ventas, gastos, deudas y ajustes. Mándalo a tu correo, a WhatsApp o a la nube, fuera de este dispositivo.</p><p class="sua">${Nube.cfg ? 'Tus datos ya quedan en tu cuenta de Supabase. Este archivo es una copia aparte, por si acaso.' : 'Si se daña o se pierde este dispositivo y no tienes copia, los datos no se pueden recuperar.'}</p><button class="bt p w" data-a="respalda"${hay ? '' : ' disabled'}>${ic('sal')}Guardar copia</button>`}
   <div class="campo"><span class="et">Restaurar una copia</span><label class="bt w" for="rs-f">${ic('ent')}Elegir archivo de copia</label><input type="file" id="rs-f" data-i="copia" accept=".json,application/json" class="oculto"></div><div id="rs-r">${REST ? `<div class="tt"><b>Copia del ${fechaHora(REST.f)}</b><span class="sua">${[[REST.items.filter(i => i[0] === 'productos').length, 'producto'], [REST.items.filter(i => i[0] === 'movs').length, 'registro'], [REST.fotos.length, 'foto']].map(([n, t]) => `${n} ${t}${n === 1 ? '' : 's'}`).join(', ')}</span><button class="bt p w" data-a="restaura" data-v="">${hay ? 'Juntar con lo que hay aquí' : 'Restaurar'}</button>${hay && !Nube.cfg ? '<button class="bt r w" data-a="restaura" data-v="1">Borrar lo de aquí y usar la copia</button>' : ''}</div>` : ''}</div>`; }
 };

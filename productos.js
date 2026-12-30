@@ -35,6 +35,7 @@ function pintaPres() {
   $('#p-pr').innerHTML = `<div class="campo"><span class="et">¿Cómo es este producto?</span>${seg('pPres', [['', 'Individual'], ['?', 'Paquete']], paq ? '?' : '')}</div>` + (paq ? `<div class="opcs">${op('suelto', 'Lo abro y vendo por unidad', 'Dices cuántas trae y la app las vuelve individuales.')}${op('paq', 'Vendo el paquete completo', 'No se vende por unidades sueltas.')}</div>` : '') + (pr === '?' ? '' : `
   ${s ? `<div class="col2">${cant('p-u2', '¿Cuántas trae cada paquete?', f.u, 'Ej.: 12')}${cant('p-np', X.id ? 'Paquetes nuevos que abres' : '¿Cuántos paquetes tienes?', f.np)}</div>` : pr === 'paq' ? cant('p-u2', '¿Cuántas trae el paquete? (opcional)', f.u, 'Ej.: 12') : ''}
   <div class="col2">${campo('p-v', s ? 'Precio de cada unidad' : pr === 'paq' ? 'Precio del paquete' : 'Precio de venta', inPlata('p-v', f.v, 'margen'))}${puede('costos') ? campo('p-c', s ? 'Te cuesta el paquete' : `Te cuesta ${cu}`, inPlata('p-c', f.c, 'margen')) : ''}</div>
+  ${puede('costos') ? `<button class="bt w" data-a="pCalc">${ic('pct')}Añadir precio fijo o porcentaje</button>` : ''}
   <div class="col2">${campo('p-y', 'Precio al por mayor', inPlata('p-y', f.m, 'margen', 'Opcional'))}${cant('p-mq', `Desde cuántas ${pr === 'paq' ? 'paquetes' : 'unidades'}`.replace('cuántas paquetes', 'cuántos paquetes'), f.mq, 'Ej.: 12')}</div>
   <p class="tt sua" id="p-m"></p>
   <div class="col2">${cant('p-q', (s ? (X.id ? 'Unidades que tienes' : 'Unidades sueltas aparte') : pr === 'paq' ? 'Paquetes que tienes' : 'Cantidad') + en, f.q)}${cant('p-i', 'Avisar cuando queden', f.i)}</div>`);
@@ -59,6 +60,31 @@ A.pPres = v => {
   }
   X.pres = v; pintaPres();
 };
+/* ---------- precio de venta = lo que cuesta + un valor fijo o un porcentaje ---------- */
+IC.pct = 'M19 5L5 19M6.500 4a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM17.500 15a2.500 2.500 0 100 5 2.500 2.500 0 000-5z';
+A.pCalc = () => { leeP(); if (X.pres === 'suelto' && !(X.fm.u > 1)) return avisoHoja('Escribe primero cuántas trae el paquete.'); abrir('calc'); };
+H.calc = {
+  pre: () => { const P = X, f = P.fm, s = P.pres === 'suelto', g = P.gan || ls.get('gan') || {}; X = { P, s, c: Math.round(s ? f.c / f.u : f.c), t: g.t === 'fijo' ? 'fijo' : 'pct', v: P.gan ? g.v || 0 : 0, red: !!g.red }; },
+  t: () => 'Calcular el precio de venta',
+  h: () => campo('k-c', X.s ? 'Lo que te cuesta cada unidad' : X.P.pres === 'paq' ? 'Lo que te cuesta el paquete' : 'Lo que te cuesta', inPlata('k-c', X.c, 'calc')) + `<div class="campo"><span class="et">¿Cuánto le añades?</span>${seg('kT', [['fijo', 'Precio fijo'], ['pct', 'Porcentaje']], X.t)}</div><div id="k-q"></div><div id="k-r"></div>` + sw('k-red', 'Redondear a múltiplos de $50', X.red, 'Para que sea fácil dar vueltas', 'calcR'),
+  p: () => '<button class="bt p w" data-a="okCalc">Usar este precio</button>', ini: () => { pintaCalcV(); pintaCalc(); }
+};
+function pintaCalcV() {
+  const p = X.t === 'pct'; $('#k-q').innerHTML = campo('k-v', p ? 'Porcentaje' : 'Precio fijo que le sumas', p ? `<div class="fila"><input id="k-v" class="g" data-i="calc" inputmode="decimal" autocomplete="off" placeholder="0" value="${X.v ? cantTxt(X.v) : ''}"><b style="font-size:22px">%</b></div>` : inPlata('k-v', X.v, 'calc')) + `<div class="sug">${(p ? [20, 30, 40, 50, 100] : [500, 1000, 2000, 5000]).map(v => `<button data-a="kV" data-v="${v}">${p ? v + '%' : plata(v)}</button>`).join('')}</div>`;
+}
+const calcPrecio = () => { const c = aPlata($('#k-c').value), v = X.t === 'pct' ? aCant($('#k-v').value) : aPlata($('#k-v').value), mas = X.t === 'pct' ? Math.round(c * v / 100) : v; let t = c + mas; if (X.red) t = Math.ceil(t / 50) * 50; return { c, v, mas, t, gana: t - c }; };
+function pintaCalc() {
+  const k = calcPrecio(); $('#k-r').innerHTML = `<div class="tt num"><div><span>Te cuesta</span><b>${plata(k.c)}</b></div><div><span>Le añades${X.t === 'pct' && k.v ? ` ${cantTxt(k.v)}%` : ''}</span><b>+${plata(k.mas)}</b></div>${k.t !== k.c + k.mas ? `<div><span>Redondeo</span><b>+${plata(k.t - k.c - k.mas)}</b></div>` : ''}<div class="T"><span>Se vende a</span><span id="k-t">${plata(k.t)}</span></div><div class="azu"><span>Ganas en cada ${X.P.pres === 'paq' ? 'paquete' : 'uno'}</span><b>${plata(k.gana)}</b></div></div>`;
+}
+I.calc = pintaCalc; Cambio.calcR = e => { X.red = e.checked; pintaCalc(); };
+Object.assign(A, {
+  kT: (v, b) => { if (v === X.t) return; X.t = v; X.v = 0; elegir(b); pintaCalcV(); pintaCalc(); }, kV: v => { $('#k-v').value = X.t === 'pct' ? v : miles(v); pintaCalc(); },
+  okCalc: () => {
+    const k = calcPrecio(), P = X.P, s = X.s; if (!k.c) return avisoHoja('Escribe cuánto te cuesta.'); if (!k.v) return avisoHoja(X.t === 'pct' ? 'Escribe el porcentaje.' : 'Escribe el precio fijo que le añades.');
+    P.gan = { t: X.t, v: k.v, ...(X.red ? { red: true } : {}) }; ls.set('gan', P.gan); const cambia = k.c !== X.c; cerrar(); $('#p-v').value = miles(k.t); if (cambia) $('#p-c').value = miles(s ? Math.round(k.c * P.fm.u) : k.c); I.margen(); avisoHoja(`Precio de venta: ${plata(k.t)}. Ganas ${plata(k.gana)}.`);
+  }
+});
+
 function pintaSpecs() {
   $('#p-es').innerHTML = X.specs.map((s, k) => `<div class="fila" style="margin-bottom:8px"><input id="sp-k${k}" data-i="spec" data-k="${k}" data-c="k" aria-label="Nombre de la especificación" placeholder="Nombre" style="width:38%" autocomplete="off" value="${esc(s.k)}"><input id="sp-v${k}" class="g" data-i="spec" data-k="${k}" data-c="v" aria-label="Valor" placeholder="${s.k === 'Dimensiones' ? 'Ej.: 21 x 28 cm' : 'Escribe aquí'}" autocomplete="off" value="${esc(s.v)}"><button data-a="spQuita" data-v="${k}" aria-label="Quitar" style="width:40px;height:44px;display:grid;place-items:center">${ic('x')}</button></div>`).join('') + `<div class="sug">${ESPECS.filter(e => !X.specs.some(s => s.k === e)).map(e => `<button data-a="spMas" data-v="${e}">+ ${e}</button>`).join('')}<button data-a="spMas" data-v="">+ Otra</button></div>`;
 }
@@ -93,7 +119,7 @@ A.okProducto = () => {
   const cod = $('#p-b').value.trim(), rep = cod && productos().find(p => p.cod && mismoCod(p.cod, cod) && p.id !== X.id), ac = alCrear; if (rep) return avisoHoja(`Ese código ya es de ${rep.n}.`); if (cod && cod !== X.codEsc && limpiaCod(cod) !== cod) return avisoHoja('El código con letras lleva máximo 8, sin ñ ni tildes.');
   const id = X.id || uid(), nuevo = !X.id, act = nuevo ? 0 : stockDe(id, tienda()), abre = s ? (f.np || 0) * f.u : 0, meta = (f.q === '' ? act : f.q) + abre, dif = Math.round((meta - act) * 1000) / 1000;
   const pc = $('#p-c') ? (s ? Math.round(f.c / f.u * 100) / 100 : f.c) : X.pc || 0;
-  const p = { n, marca: $('#p-ma').value.trim(), pv: f.v, pm: f.m, mq: f.m ? f.mq : 0, pc, pres: X.pres, paq: X.pres ? f.u || 0 : 0, specs: X.specs.map(x => ({ k: x.k.trim(), v: x.v.trim() })).filter(x => x.v), cat: $('#p-k').value.trim(), cod, min: f.i || 0, uni: X.pres === 'paq' ? 'paquete' : X.pres || !X.uni || X.uni === 'paquete' ? 'und' : X.uni, desc: $('#p-d').value.trim(), foto: X.foto || '', catal: $('#p-g').checked, libre: $('#p-l').checked, f: X.f || ahora() };
+  const p = { n, marca: $('#p-ma').value.trim(), pv: f.v, pm: f.m, mq: f.m ? f.mq : 0, pc, pres: X.pres, paq: X.pres ? f.u || 0 : 0, specs: X.specs.map(x => ({ k: x.k.trim(), v: x.v.trim() })).filter(x => x.v), cat: $('#p-k').value.trim(), cod, min: f.i || 0, uni: X.pres === 'paq' ? 'paquete' : X.pres || !X.uni || X.uni === 'paquete' ? 'und' : X.uni, desc: $('#p-d').value.trim(), foto: X.foto || '', catal: $('#p-g').checked, libre: $('#p-l').checked, f: X.f || ahora(), ...(X.gan ? { gan: X.gan } : {}) };
   guardar('productos', id, p);
   if (dif) guardarRec({ t: 'ajuste', f: ahora(), s: tienda(), motivo: abre ? `${cantTxt(f.np)} ${f.np === 1 ? 'paquete abierto' : 'paquetes abiertos'} de ${cantTxt(f.u)}` : nuevo ? 'Inventario inicial' : 'Corrección a mano', items: [{ p: id, n: nomVenta(p), q: dif }], an: false });
   clave = ''; cerrar(); if (nuevo && ac && ac.ctx !== 'inv' && cod) codigoEn(ac.ctx, cod);

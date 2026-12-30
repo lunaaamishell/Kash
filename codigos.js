@@ -40,7 +40,7 @@ async function verCodigo() {
   const e = $('#p-cv'), c = $('#p-b')?.value.trim(); if (!e) return; if (!c) { e.hidden = true; return; }
   try { await cargarBarras(); } catch { return; }
   if (!e.isConnected || $('#p-b').value.trim() !== c) return; const m = modulos(c); e.hidden = !m; if (!m) return;
-  const cv = document.createElement('canvas'), u = 3; cv.width = (m.length + 20) * u; cv.height = 150; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, 150); g.fillStyle = '#000'; for (let i = 0; i < m.length; i++) if (m[i] === '1') g.fillRect((i + 10) * u, 14, u, 96); g.font = '500 28px Jost, Arial, sans-serif'; g.textAlign = 'center'; g.fillText(c, cv.width / 2, 138);
+  const cv = document.createElement('canvas'), u = 3; cv.width = (m.length + 20) * u; cv.height = 150; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, 150); g.fillStyle = '#000'; for (let i = 0; i < m.length; i++) if (m[i] === '1') g.fillRect((i + 10) * u, 14, u, 96); g.font = '500 28px Archivo, Arial, sans-serif'; g.textAlign = 'center'; g.fillText(c, cv.width / 2, 138);
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Código de barras ' + c); e.replaceChildren(cv);
 }
 
@@ -148,7 +148,7 @@ Object.assign(I, { etOp: () => { ET.fmt = $('#et-f').value; ET.precio = $('#et-p
 let etPag = [], etUno = null;
 H.etver = { alta: true, t: () => 'Tus etiquetas', h: () => `<p class="sua">${etPag.length === 1 ? 'Una página' : etPag.length + ' páginas'}. ${TAM[ET.fmt][4]}. Al imprimir elige tamaño real (100%), sin ajustar a la página, para que el código se lea bien.</p><div class="tira" id="et-v"></div>`, p: () => `${etPag.length === 1 ? `<button class="bt w" data-a="etImg">${ic('img')}Guardar imagen</button>` : ''}<button class="bt p w" data-a="etPdf">${ic('doc')}Guardar PDF</button>`, ini(_, d) { etUno.setAttribute('role', 'img'); etUno.setAttribute('aria-label', 'Vista de la primera página de etiquetas'); $('#et-v', d).append(etUno); } };
 
-const cargarBarras = () => Promise.all([cargarScript('jsbarcode.min.js'), cargarScript('qrcode.js'), ...['800 40px', '600 30px', '500 24px'].map(f => document.fonts.load(`${f} Jost`).catch(() => { }))]);
+const cargarBarras = () => Promise.all([cargarScript('jsbarcode.min.js'), cargarScript('qrcode.js'), ...['800 40px', '600 30px', '500 24px'].map(f => document.fonts.load(`${f} Archivo`).catch(() => { }))]);
 // Con ñ o tildes no se puede dibujar en barras: devuelve '' y la etiqueta sale en QR.
 const modulos = c => { const o = {}; let ok = true; try { JsBarcode(o, c, { format: formatoDe(c), flat: true, valid: v => { ok = v; } }); return ok ? o.encodings.map(e => e.data).join('') : ''; } catch { return ''; } };
 function paginasEt(l) {
@@ -159,7 +159,7 @@ function paginasEt(l) {
   });
 }
 function etiqueta(g, p, x, y, w, h) {
-  const F = 'Jost, "Helvetica Neue", Arial, sans-serif', m = Math.round(h * .07), cabe = (t, a) => { if (g.measureText(t).width <= a) return t; while (t.length > 2 && g.measureText(t + '…').width > a) t = t.slice(0, -1); return t + '…'; };
+  const F = 'Archivo, "Helvetica Neue", Arial, sans-serif', m = Math.round(h * .07), cabe = (t, a) => { if (g.measureText(t).width <= a) return t; while (t.length > 2 && g.measureText(t + '…').width > a) t = t.slice(0, -1); return t + '…'; };
   const mods = ET.tipo === 'qr' ? '' : modulos(p.cod); g.fillStyle = '#000'; g.textBaseline = 'middle';
   if (!mods) { // QR a la izquierda y texto al lado
     const q = qrcode(0, 'M'); q.addData(p.cod); q.make(); const n = q.getModuleCount(), u = Math.floor(Math.min(h - 2 * m, w * .43) / (n + 4)), t = u * n, x0 = x + m + u * 2, y0 = y + Math.round((h - t) / 2), xt = x0 + t + u * 4, a = x + w - m - xt; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x0 + c * u, y0 + r * u, u, u);

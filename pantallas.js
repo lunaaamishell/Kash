@@ -43,7 +43,7 @@ const guardaC = () => ls.set('carro', C.items.length ? C : null);
 const TABS = [['vender', 'Vender', 'tienda'], ['balance', 'Balance', 'balance'], ['inv', 'Inventario', 'caja'], ['deudas', 'Deudas', 'deuda'], ['mas', 'Más', 'mas']];
 const V = {};
 V.vender = {
-  shell: () => !productos().length && !C.items.length ? S.soloVer ? '<div class="vacio"><h2>Aún no hay productos</h2><p class="sua">Cuando el dueño los agregue, aparecen aquí.</p></div>' : `<div class="vacio"><h2>Agrega tu primer producto</h2><p class="sua">Ponle foto, marca, precio y cantidad. Después vendes con solo tocarlo.</p><button class="bt p" data-a="abrir" data-v="producto">${ic('add')}Agregar producto</button><button class="bt" data-a="abrir" data-v="importar">${ic('tabla')}Traer productos de Excel</button>${S.modo === 'demo' ? '' : '<button class="bt" data-a="abrir" data-v="respaldo">Ya tengo una copia de seguridad</button>'}${S.modo === 'demo' ? '' : '<button class="bt" data-a="demo">Probar con datos de ejemplo</button>'}</div>`
+  shell: () => !productos().length && !C.items.length ? S.soloVer ? '<div class="vacio"><h2>Aún no hay productos</h2><p class="sua">Cuando el dueño los agregue, aparecen aquí.</p></div>' : `<div class="vacio">${DIBUJO}<h2>Agrega tu primer producto</h2><p class="sua">Ponle foto, marca, precio y cantidad. Después vendes con solo tocarlo.</p><button class="bt p" data-a="abrir" data-v="producto">${ic('add')}Agregar producto</button><button class="bt" data-a="abrir" data-v="importar">${ic('tabla')}Traer productos de Excel</button>${S.modo === 'demo' ? '' : '<button class="bt" data-a="abrir" data-v="respaldo">Ya tengo una copia de seguridad</button>'}${S.modo === 'demo' ? '' : '<button class="bt" data-a="demo">Probar con datos de ejemplo</button>'}</div>`
     : `<div class="barra"><input type="search" id="bv" data-i="buscaV" placeholder="Buscar producto o código" aria-label="Buscar producto o código" enterkeyhint="done" autocomplete="off" value="${esc(U.q)}"><button class="bt" data-a="escanear" data-v="venta" aria-label="Escanear código de barras">${ic('cod')}</button></div><div class="chips" id="cats"></div><div class="gr" id="lista"></div>`,
   pinta() {
     if (!$('#cats')) return;
@@ -67,7 +67,7 @@ function rango() {
     default: return ['0000', '9999', 'en todo el tiempo'];
   }
 }
-const TIPOS = { venta: 'Ventas', gasto: 'Gastos', compra: 'Compras', abono: 'Abonos', deuda: 'Préstamos' };
+const TIPOS = { venta: 'Ventas', ingreso: 'Otros ingresos', gasto: 'Gastos', compra: 'Compras', abono: 'Abonos', deuda: 'Préstamos' };
 const pasa = (r, sinFecha) => {
   if (!TIPOS[r.t]) return false; const [a, b] = rango(), d = r.f.slice(0, 10);
   if (!sinFecha && (d < a || d > b)) return false;
@@ -76,15 +76,15 @@ const pasa = (r, sinFecha) => {
   if (F.q) { const q = norm(F.q); if (!norm([r.cliN, r.concepto, r.cat, r.nota, numV(r), ...(r.items || []).map(i => i.n)].join(' ')).includes(q)) return false; }
   return true;
 };
-const tituloMov = r => r.t === 'venta' ? `Venta No. ${numV(r)}` : r.t === 'gasto' ? r.cat : r.t === 'compra' ? 'Compra de mercancía' : r.t === 'abono' ? (r.lado === 'cobrar' ? `Abono de ${r.cliN}` : `Abono a ${r.cliN}`) : r.lado === 'cobrar' ? `Le presté a ${r.cliN}` : `Me prestó ${r.cliN}`;
+const tituloMov = r => r.t === 'venta' ? `Venta No. ${numV(r)}` : r.t === 'ingreso' ? (r.cat === 'Otros' ? 'Otro ingreso' : r.cat) : r.t === 'gasto' ? r.cat : r.t === 'compra' ? 'Compra de mercancía' : r.t === 'abono' ? (r.lado === 'cobrar' ? `Abono de ${r.cliN}` : `Abono a ${r.cliN}`) : r.lado === 'cobrar' ? `Le presté a ${r.cliN}` : `Me prestó ${r.cliN}`;
 const formasDe = r => { const m = [...new Set(flujos({ ...r, an: false }).filter(x => x.v).map(x => formaTxt(x.m)))]; if (r.fiado) m.push(r.t === 'venta' ? 'Fiado' : 'Por pagar'); return m.join(' + '); };
 const filaMov = r => {
-  const e = r.t === 'venta' || r.t === 'abono' && r.lado === 'cobrar' || r.t === 'deuda' && r.lado === 'pagar';
+  const e = r.t === 'venta' || r.t === 'ingreso' || r.t === 'abono' && r.lado === 'cobrar' || r.t === 'deuda' && r.lado === 'pagar';
   const sub = r.t === 'venta' ? [r.cliN, r.items.map(i => `${cantTxt(i.q)} ${i.n}`).join(', ')].filter(Boolean).join(': ') : r.t === 'compra' ? r.cliN || r.items.map(i => i.n).join(', ') : r.concepto || (r.t === 'gasto' ? r.cliN : '');
   return `<button class="mv${r.an ? ' an' : ''}" data-a="ver" data-v="${esc(r.id)}"><span class="mi ${e ? 'e' : 's'}">${ic(e ? 'ent' : 'sal')}</span><span><b>${esc(tituloMov(r))}</b><span class="sua" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(sub || hora(r.f))}</span></span><span class="v num ${r.t === 'deuda' && !r.caja ? '' : e ? 'azu' : 'roj'}">${e || r.t === 'deuda' && !r.caja ? '' : '−'}${plata(r.total)}<small>${esc(r.an ? 'Anulado' : r.t === 'deuda' && !r.caja ? 'sin mover caja' : formasDe(r))}</small></span></button>`;
 };
 V.balance = {
-  shell: () => `<div class="chips" id="pers"></div><div id="cifras"></div><div class="barra" style="margin:12px 0 0"><button class="bt p" style="flex:1" data-a="abrir" data-v="gasto">${ic('sal')}Registrar gasto</button><button class="bt" data-a="excel">${ic('tabla')}Excel</button></div><div style="margin-top:12px">${seg('seg', [['mov', 'Movimientos'], ...(puede('costos') ? [['est', 'Estadísticas']] : [])], U.seg)}</div><div style="margin:12px 0"><input type="search" id="bb" data-i="buscaB" placeholder="Buscar por cliente, producto o número" aria-label="Buscar movimientos" value="${esc(F.q)}"></div><div class="chips" id="filtros"></div><div id="lista"></div>`,
+  shell: () => `<div class="chips" id="pers"></div><div id="cifras"></div><div class="barra" style="margin:12px 0 0"><button class="bt p" style="flex:1" data-a="abrir" data-v="ingreso" aria-label="Registrar ingreso">${ic('ent')}Ingreso</button><button class="bt rj" style="flex:1" data-a="abrir" data-v="gasto" aria-label="Registrar gasto">${ic('sal')}Gasto</button><button class="bt" data-a="excel">${ic('tabla')}Excel</button></div><div style="margin-top:12px">${seg('seg', [['mov', 'Movimientos'], ...(puede('costos') ? [['est', 'Estadísticas']] : [])], U.seg)}</div><div style="margin:12px 0"><input type="search" id="bb" data-i="buscaB" placeholder="Buscar por cliente, producto o número" aria-label="Buscar movimientos" value="${esc(F.q)}"></div><div class="chips" id="filtros"></div><div id="lista"></div>`,
   pinta() {
     const sel = (id, k, t, ops) => `<select id="${id}" data-i="filtro" data-k="${k}" aria-label="${t}"><option value="">${t}</option>${ops.map(([v, x]) => `<option value="${esc(v)}"${F[k] === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
     $('#pers').innerHTML = chips('per', [...PERS, ['rango', F.per === 'rango' ? (F.d1 === F.d2 ? fechaCorta(F.d1) : `${fechaCorta(F.d1)} – ${fechaCorta(F.d2)}`) : 'Elegir fechas']], F.per);
@@ -100,7 +100,7 @@ function cifras(recs, est) {
 }
 function movHtml(recs) {
   let h = '';
-  if (!recs.length) return h + `<p class="sua" style="padding:18px 0">${F.per === 'hoy' ? 'Hoy no hay movimientos con estos filtros. Cuando vendas o registres un gasto, aparece aquí.' : 'No hay movimientos con estos filtros.'}</p>`;
+  if (!recs.length) return h + `<p class="sua" style="padding:18px 0">${F.per === 'hoy' ? 'Hoy no hay movimientos con estos filtros. Cuando vendas o anotes un ingreso o un gasto, aparece aquí.' : 'No hay movimientos con estos filtros.'}</p>`;
   for (const [d, l] of Object.entries(porDia(recs.slice(0, tope)))) { const o = resumen(l); h += `<div class="dia"><span>${fechaLarga(d)}</span><span class="num">${plata(o.entro - o.salio)}</span></div>${l.map(filaMov).join('')}`; }
   return h + (recs.length > tope ? `<button class="bt w" style="margin-top:14px" data-a="masmov">Ver más (${recs.length - tope})</button>` : '');
 }
@@ -117,6 +117,7 @@ function estHtml(recs) {
   <section class="st"><h2>Cómo te pagan</h2>${barras(Object.entries(x.formas).sort((p, q) => q[1] - p[1]).map(f => [formaTxt(f[0]), f[1]]), 'Aún no hay pagos en este periodo.')}</section>
   ${nd > 6 ? `<section class="st"><h2>Ventas por día de la semana</h2>${barras([1, 2, 3, 4, 5, 6, 0].map(i => [DIA[i][0].toUpperCase() + DIA[i].slice(1), sem[i]]), 'Aún no hay ventas.')}</section>` : ''}
   <section class="st"><h2>En qué se va la plata</h2>${barras(Object.entries(x.cats).sort((p, q) => q[1] - p[1]), 'No hay gastos en este periodo.')}</section>
+  ${Object.keys(x.ingr).length ? `<section class="st"><h2>Otros ingresos</h2>${barras(Object.entries(x.ingr).sort((p, q) => q[1] - p[1]), '')}</section>` : ''}
   ${equipo().length ? `<section class="st"><h2>Ventas por persona</h2>${barras(Object.entries(x.vend).sort((p, q) => q[1].v - p[1].v).map(v => [`${v[0]} (${v[1].n})`, v[1].v]), 'Aún no hay ventas.')}</section>` : ''}`;
 }
 let grupos = [];
@@ -319,7 +320,7 @@ const A = {
   reciboImg: async v => bajar(`Recibo ${numV({ ...S.rec[v], id: v })}.png`, await aBlob(lienzo)), reciboPdf: async v => bajar(`Recibo ${numV({ ...S.rec[v], id: v })}.pdf`, await hacerPdf([lienzo], 227)),
   ver: v => abrir(S.rec[v].t === 'venta' ? 'recibo' : 'detalle', v), editarMov: v => { const t = S.rec[v].t; cerrar(); abrir(t, t === 'compra' ? { id: v } : v); },
   per: v => { if (v === 'rango') return abrir('fechas'); F.per = v; tope = 80; V.balance.pinta(); }, okFechas: () => { let a = $('#r-1').value, b = $('#r-2').value; if (!a || !b) return avisoHoja('Elige las dos fechas.'); if (a > b) [a, b] = [b, a]; Object.assign(F, { per: 'rango', d1: a, d2: b }); cerrar(); }, limpiar: () => { Object.assign(F, { tipo: '', m: '', cli: '', ven: '', s: '', q: '' }); clave = ''; dibuja(); }, masmov: () => { tope += 120; V.balance.pinta(); }, seg: (v, b) => { U.seg = v; elegir(b); V.balance.pinta(); }, lado: (v, b) => { U.lado = v; elegir(b); V.deudas.pinta(); }, finv: v => { U.inv = v; V.inv.pinta(); },
-  excel: () => exportar(S.recs.filter(r => pasa(r)), `Movimientos ${rango()[2]}`), excelTodo: () => exportar(S.recs.filter(r => TIPOS[r.t]), 'Todos los movimientos'),
+  excel: () => { const [a, b] = rango(), solo = !(F.tipo || F.m || F.cli || F.ven || F.s || F.q); return exportar(S.recs.filter(r => pasa(r) || solo && esCaja(r) && r.f.slice(0, 10) >= a && r.f.slice(0, 10) <= b), `Movimientos ${rango()[2]}`); }, excelTodo: () => exportar(S.recs.filter(r => TIPOS[r.t] || esCaja(r)), 'Todos los movimientos'),
   reponer: () => abrir('compra', { items: pocos().map(p => { const l = lineaX(p, Math.max(1, Math.ceil((p.min || 1) * 2 - stockDe(p.id, tienda()))), 'compra'); if (l.pk) l.q = Math.ceil(l.q / l.pk); return l; }) }),
   xForma: (v, b) => { X.m = v; elegir(b); const e = $('#x-v'); if (e) e.hidden = v !== 'Lo debo'; }, xCat: (v, b) => { X.cat = v; $$('button', b.parentNode).forEach(x => x.style.cssText = x === b ? 'background:var(--ink);color:var(--bg)' : ''); }, xLado: (v, b) => { X.lado = v; elegir(b); }, xTipo: (v, b) => { X.tipo = v; elegir(b); }, xQuita: v => { X.items.splice(v, 1); pintaX(); }, xTodos: () => { X.items = productos().filter(p => !p.libre).map(p => X.items.find(i => i.p === p.id) || lineaX(p, null, 'conteo')); pintaX(); },
   sumaX: v => { const p = S.prods[v]; if (!X.items.some(i => i.p === v)) X.items.unshift(lineaX({ ...p, id: v }, $('#x-l').dataset.k === 'conteo' ? null : 1, $('#x-l').dataset.k)); $('#x-b').value = ''; $('#x-bs').innerHTML = ''; pintaX(); },

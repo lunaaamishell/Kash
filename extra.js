@@ -4,7 +4,7 @@
 const instalada = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;
 const esIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 // Botones que cambian datos: quien solo puede ver no los usa.
-const CAMBIA = /^(tocar|cobrar|finalizar|ok(Libre|Gasto|Compra|Conteo|Traslado|Producto|Deuda|Abono|Contacto|Negocio|Tienda|Miembro|Importar)|guardaImprime|archivarC?|quitaMiembro|editar(Venta|Mov)|anular|crearCod|codPropio|etCrear|reponer)$/;
+const CAMBIA = /^(tocar|cobrar|finalizar|ok(Libre|Gasto|Ingreso|Caja|Cuadre|Compra|Conteo|Traslado|Producto|Deuda|Abono|Contacto|Negocio|Tienda|Miembro|Importar)|guardaImprime|archivarC?|quitaMiembro|editar(Venta|Mov)|anular|crearCod|codPropio|etCrear|reponer)$/;
 const dias = f => Math.round((deIso(hoy()) - deIso(f)) / 864e5);
 
 /* ---------- avisos de arriba ---------- */
@@ -58,7 +58,7 @@ const PASO = {
 function pintaPuerta() {
   const d = $('#puerta'), f = S.listo && Nube.afuera(); if (d.hidden !== !f) { d.hidden = !f; for (const x of ['header', '#vista', '#carro', '#nav', '#aviso']) $(x).inert = f; if (f) cerrarTodo(); else { d.dataset.k = ''; d.innerHTML = ''; } } if (!f) return;
   const p = Nube.estado === 'sinsesion' ? PU.paso : PASO[Nube.estado] ? Nube.estado : 'conectando', k = [p, Nube.error, Nube.email, Nube.rol, p === 'conectando' && navigator.onLine, negocioN()].join('|'); if (d.dataset.k === k) return; d.dataset.k = k;
-  d.innerHTML = `<div><h1 class="nn">${esc(negocioN())}</h1>${Nube.error && p !== 'conectando' ? `<p class="roj">${esc(Nube.error)}</p>` : ''}${PASO[p]()}</div>`;
+  d.innerHTML = `<div class="ptop"><h1 class="nn">${esc(negocioN())}</h1></div><div class="pin">${p === 'entrar' || p === 'conectando' ? DIBUJO : ''}${Nube.error && p !== 'conectando' ? `<p class="roj">${esc(Nube.error)}</p>` : ''}${PASO[p]()}</div>`;
 }
 alCambiar(pintaPuerta);
 $('#puerta').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.target.id === 'pu-e') $('#pu-k')?.focus(); else $('#pu-ok')?.click(); });

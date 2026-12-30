@@ -6,12 +6,12 @@
    fotos        {id, m:tipo, d:base64}
    El dispositivo siempre trabaja con su propia copia: aquí solo se suben los cambios (s:0) y se bajan los de los demás. */
 const Nube = (() => {
-  const N = { cfg: !!SUPA.url, uid: '', email: '', rol: '', cursor: '', estado: 'off', error: '', ultima: 0, primera: false, decidido: false, miembros: [], invs: [], leido: false };
+  const N = { cfg: !!SUPA.url, uid: '', email: '', rol: '', cursor: '', unido: false, estado: 'off', error: '', ultima: 0, primera: false, decidido: false, miembros: [], invs: [], leido: false };
   const SES = 'kash.sesion', PAUSA = 'No hay conexión con la base de datos. Puedes seguir vendiendo. Si dura más de un día, entra a supabase.com: puede estar en pausa.';
   let sb = null, oido = null, subiendo = false, otra = false, tirando = null, otraT = false, temp = 0, tt = 0, fallos = 0; const malos = new Set(), noFoto = new Map();
   const haySesion = () => { try { return !!localStorage.getItem(SES); } catch { return false; } };
   const cambio = (e, err = '') => { N.estado = e; N.error = err; S.soloVer = N.cfg && N.rol === 'lector'; avisar(); };
-  const persiste = () => bd.meta('nube', { uid: N.uid, email: N.email, rol: N.rol, cursor: N.cursor }).catch(() => { });
+  const persiste = () => bd.meta('nube', { uid: N.uid, email: N.email, rol: N.rol, cursor: N.cursor, unido: N.unido }).catch(() => { });
   const suelta = () => { if (oido) { sb.removeChannel(oido); oido = null; } N.primera = false; N.leido = false; N.miembros = []; N.invs = []; };
   const bien = r => { if (r.error) throw Object.assign(new Error(r.error.message || 'error'), { code: r.error.code, status: r.status || r.error.status }); return r.data; };
   const sinRed = e => !navigator.onLine || e?.status === 0 || e?.status >= 500 || /fetch|network|load failed|abort|timeout|timed out/i.test(e?.message || '');
@@ -21,7 +21,7 @@ const Nube = (() => {
   // Antes de mostrar la app: si aquí ya entró alguien, abre de una vez aunque no haya internet.
   async function prepara() {
     if (!N.cfg) return; const g = await bd.meta('nube').catch(() => null);
-    if (g) Object.assign(N, { uid: g.uid || '', email: g.email || '', rol: g.rol || '', cursor: g.cursor || '' });
+    if (g) Object.assign(N, { uid: g.uid || '', email: g.email || '', rol: g.rol || '', cursor: g.cursor || '', unido: !!(g.unido || g.cursor) });
     if (!haySesion()) N.uid = ''; N.estado = N.uid ? 'conectando' : 'sinsesion'; S.soloVer = N.rol === 'lector';
   }
   async function inicia() {
@@ -47,9 +47,9 @@ const Nube = (() => {
     const uid = N.uid, m = bien(await sb.from('miembros').select('rol,correo').eq('id', uid).maybeSingle()); if (uid !== N.uid) return;
     if (!m) { suelta(); N.rol = ''; persiste(); return cambio('sinacceso'); }
     if (m.rol !== N.rol || m.correo !== N.email) { N.rol = m.rol; N.email = m.correo; N.leido = false; S.soloVer = m.rol === 'lector'; persiste(); avisar(); }
-    if (!N.cursor && N.rol !== 'dueno' && !N.decidido && Object.keys(base().productos).length + Object.keys(base().movs).length) return cambio('elegir');
+    if (!N.unido && N.rol !== 'dueno' && !N.decidido && Object.keys(base().productos).length + Object.keys(base().movs).length) return cambio('elegir');
     if (!oido) oido = sb.channel('datos').on('postgres_changes', { event: '*', schema: 'public', table: 'datos' }, () => pronto()).subscribe();
-    const inicial = !N.cursor; let desde = N.cursor ? new Date(Date.parse(N.cursor) - 12e4).toISOString() : '2000-01-01T00:00:00Z', max = N.cursor; const vistos = new Set(); // se repasan 2 minutos para no perder nada
+    const inicial = !N.unido; let desde = N.cursor ? new Date(Date.parse(N.cursor) - 12e4).toISOString() : '2000-01-01T00:00:00Z', max = N.cursor; const vistos = new Set(); // se repasan 2 minutos para no perder nada
     for (; ;) {
       const q = bien(await sb.from('datos').select('k,c,i,j,u').gte('u', desde).order('u').order('k').limit(1000)); if (uid !== N.uid) return;
       const nuevos = q.filter(x => !vistos.has(x.k + x.u)); if (!nuevos.length) break; const l = [];
@@ -61,7 +61,7 @@ const Nube = (() => {
       }
       if (l.length) await ponItems(l); if (q.length < 1000) break; desde = q.at(-1).u;
     }
-    N.primera = true; N.ultima = Date.now(); fallos = 0; if (max > N.cursor) { N.cursor = max; persiste(); }
+    N.primera = true; N.ultima = Date.now(); fallos = 0; if (max > N.cursor || !N.unido) { N.cursor = max; N.unido = true; persiste(); } // unido: este dispositivo ya bajó los datos del negocio al menos una vez
     if (N.estado !== 'listo' || N.error) cambio('listo'); else if (pila.at(-1)?.nom === 'nube') avisar(); empuja(); bajaFotos(); if (N.rol === 'dueno' && !N.leido) equipoN();
   }
   async function falla(e) {

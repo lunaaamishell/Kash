@@ -108,13 +108,14 @@ const ganancia = r => r.items.reduce((a, i) => a + i.q * (i.v - (i.c || 0)), 0) 
 function flujos(r) {
   if (r.an) return [];
   if (r.t === 'venta') return (r.pagos || []).map(p => ({ m: p.m, v: p.v }));
+  if (r.t === 'ingreso') return (r.pagos || []).map(p => ({ m: p.m, v: p.v }));
   if (r.t === 'gasto' || r.t === 'compra') return (r.pagos || []).map(p => ({ m: p.m, v: -p.v }));
   if (r.t === 'abono') return [{ m: r.m, v: r.lado === 'cobrar' ? r.total : -r.total }];
   if (r.t === 'deuda' && r.caja) return [{ m: r.m || 'Efectivo', v: r.lado === 'cobrar' ? -r.total : r.total }];
   return [];
 }
 function resumen(recs) {
-  const o = { entro: 0, salio: 0, fact: 0, n: 0, gan: 0, dom: 0, gastos: 0, und: 0, formas: {}, prods: {}, vend: {}, cats: {} };
+  const o = { entro: 0, salio: 0, fact: 0, n: 0, gan: 0, dom: 0, gastos: 0, otros: 0, aporte: 0, und: 0, formas: {}, prods: {}, vend: {}, cats: {}, ingr: {} };
   for (const r of recs) {
     if (r.an) continue;
     for (const x of flujos(r)) {
@@ -127,9 +128,24 @@ function resumen(recs) {
       for (const i of r.items) { const p = o.prods[i.p || i.n] ||= { n: i.n, q: 0, v: 0, g: 0 }; p.q += i.q; p.v += i.q * i.v * f; p.g += i.q * (i.v * f - (i.c || 0)); o.und += i.q; }
       const v = r.venN || 'Dueño'; (o.vend[v] ||= { v: 0, n: 0 }); o.vend[v].v += r.total; o.vend[v].n++;
     } else if (r.t === 'gasto') { o.gastos += r.total; o.cats[r.cat] = (o.cats[r.cat] || 0) + r.total; }
+    else if (r.t === 'ingreso') { o[r.cat === 'Aporte propio' ? 'aporte' : 'otros'] += r.total; o.ingr[r.cat] = (o.ingr[r.cat] || 0) + r.total; } // la plata que pone el dueño entra a la caja, pero no es ganancia
   }
-  o.neta = o.gan - o.gastos; o.prom = o.n ? o.fact / o.n : 0;
+  o.neta = o.gan + o.otros - o.gastos; o.prom = o.n ? o.fact / o.n : 0;
   o.margen = o.fact - o.dom ? o.gan / (o.fact - o.dom) * 100 : 0;
+  return o;
+}
+// Cuentas de la pestaña Recargas (ver recargas.js). s = tienda.
+function caja(s) {
+  const o = { fis: 0, tom: 0, rec: 0, hoyV: 0, hoyE: 0, hoyT: 0, hoyR: 0 }, h = hoy();
+  for (const r of S.recs) {
+    if (r.an || (r.s || 'principal') !== s) continue; const d = r.f.slice(0, 10) === h; let e = 0;
+    for (const x of flujos(r)) if (x.m === 'Efectivo') e += x.v;
+    o.fis += e; if (r.t === 'venta' && d) { o.hoyV += r.total; o.hoyE += e; }
+    if (r.t === 'caja') {
+      if (r.que === 'toma') { o.tom += r.total; o.fis -= r.total; if (d) o.hoyT += r.total; } else if (r.que === 'devuelve') { o.tom -= r.total; o.fis += r.total; }
+      else if (r.que === 'recarga') { o.rec += r.total; if (d) o.hoyR += r.total; } else if (r.que === 'pagarec') o.rec -= r.total;
+    } else if (r.t === 'descuadre') for (const k of ['fis', 'tom', 'rec']) o[k] += (r.queda?.[k] || 0) - (r.antes?.[k] || 0);
+  }
   return o;
 }
 const porDia = recs => { const o = {}; for (const r of recs) (o[r.f.slice(0, 10)] ||= []).push(r); return o; };
@@ -168,6 +184,8 @@ function entrarDemo() {
     if (az() < .35) r['g' + (++k)] = { t: 'gasto', f: `${d}T09:10:00`, cat: el(['Transporte', 'Empaques', 'Servicios públicos', 'Domicilios']), concepto: '', total: 8000 + Math.floor(az() * 40) * 1000, pagos: [], fiado: 0, cli: '', cliN: '', s: 'principal', an: false };
   }
   Object.values(r).forEach(g => { if (g.t === 'gasto') g.pagos = [{ m: 'Efectivo', v: g.total }]; });
+  r.i1 = { t: 'ingreso', f: masDias(hoy(), -1) + 'T11:20:00', cat: 'Fotocopias', concepto: '30 fotocopias', total: 6000, pagos: [{ m: 'Efectivo', v: 6000 }], cli: '', cliN: '', s: 'principal', an: false }; r.i2 = { ...r.i1, f: hoy() + 'T07:30:00', cat: 'Impresiones', concepto: 'Trabajo a color', total: 9000, pagos: [{ m: 'Nequi', v: 9000 }] };
+  r.k1 = { t: 'caja', que: 'toma', f: masDias(hoy(), -2) + 'T17:00:00', total: 50000, quien: 'Yuli', concepto: 'Mercado', s: 'principal', an: false }; r.k2 = { t: 'caja', que: 'recarga', f: hoy() + 'T07:40:00', total: 10000, quien: '', concepto: 'Claro', s: 'principal', an: false }; r.k3 = { ...r.k2, f: masDias(hoy(), -1) + 'T15:10:00', total: 20000, concepto: 'Tigo' };
   r.d1 = { t: 'deuda', lado: 'pagar', f: masDias(hoy(), -9) + 'T10:00:00', total: 320000, concepto: 'Pedido de útiles escolares', cli: 'c3', cliN: 'Distribuidora La 14', vence: masDias(hoy(), 6), caja: false, m: '', an: false };
   r.a0 = { t: 'ajuste', f: masDias(hoy(), -35) + 'T06:00:00', s: 'principal', motivo: 'Inventario inicial', items: P.map((p, i) => ({ p: 'p' + i, n: p[0], q: p[4] + (usado[i] || 0) })), an: false };
   crudo.movs = r; avisar();

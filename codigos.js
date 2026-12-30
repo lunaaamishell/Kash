@@ -87,7 +87,7 @@ async function lectorVivo() {
 function visto(c) { const t = Date.now(); if (c === E.c && t - E.t < 1300) { E.t = t; return; } if (E.vez !== c) { E.vez = c; return; } E.vez = ''; E.c = c; E.t = t; recibe(c); }
 function recibe(c) {
   c = String(c).trim(); if (!c) return; const { ctx, uno } = E;
-  if (uno && (ctx === 'campo' || porCodigo(c))) { pip(); cerrar(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(r.n); return; }
+  const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && faltaPrecio(ctx === 'k' ? K : C, pr); if (sinP || uno && (ctx === 'campo' || pr)) { pip(); cerrar(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(r.n); return; }
   const r = codigoEn(ctx, c), u = $('#es-u'); pip(!!r);
   if (!r) { u.innerHTML = noEsta(c, ctx); return; }
   E.ult = [r, ...E.ult.filter(x => x.n !== r.n)].slice(0, 4);
@@ -163,11 +163,11 @@ function etiqueta(g, p, x, y, w, h) {
   const mods = ET.tipo === 'qr' ? '' : modulos(p.cod); g.fillStyle = '#000'; g.textBaseline = 'middle';
   if (!mods) { // QR a la izquierda y texto al lado
     const q = qrcode(0, 'M'); q.addData(p.cod); q.make(); const n = q.getModuleCount(), u = Math.floor(Math.min(h - 2 * m, w * .43) / (n + 4)), t = u * n, x0 = x + m + u * 2, y0 = y + Math.round((h - t) / 2), xt = x0 + t + u * 4, a = x + w - m - xt; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x0 + c * u, y0 + r * u, u, u);
-    const f = []; if (ET.neg) f.push([negocioN(), 500, .09]); g.font = `700 ${h * .13}px ${F}`; const pal = nomVenta(p).split(/\s+/); let l1 = pal.shift(); while (pal.length && g.measureText(l1 + ' ' + pal[0]).width <= a) l1 += ' ' + pal.shift(); f.push([l1, 700, .13]); if (pal.length) f.push([pal.join(' '), 700, .13]); if (ET.precio) f.push([plata(p.pv), 800, .2]); f.push([p.cod, 500, .085]);
+    const f = []; if (ET.neg) f.push([negocioN(), 500, .09]); g.font = `700 ${h * .13}px ${F}`; const pal = nomVenta(p).split(/\s+/); let l1 = pal.shift(); while (pal.length && g.measureText(l1 + ' ' + pal[0]).width <= a) l1 += ' ' + pal.shift(); f.push([l1, 700, .13]); if (pal.length) f.push([pal.join(' '), 700, .13]); if (ET.precio && p.pv) f.push([plata(p.pv), 800, .2]); f.push([p.cod, 500, .085]);
     let yy = y + (h - f.reduce((s, z) => s + z[2] * h * 1.18, 0)) / 2; g.textAlign = 'left'; f.forEach(([t, pe, z], i) => { let q = z * h; const corta = i < f.length - 1 && t !== plata(p.pv); do g.font = `${pe} ${q}px ${F}`; while (!corta && g.measureText(t).width > a && (q *= .95) > 8); g.fillText(corta ? cabe(t, a) : t, xt, yy + z * h * .59); yy += z * h * 1.18; }); return;
   }
   let y0 = y + m, y1 = y + h - m; const cx = x + w / 2, a = w - 2 * m; g.textAlign = 'center'; const lin = (t, pe, z, abajo) => { g.font = `${pe} ${z * h}px ${F}`; const al = z * h * 1.12; g.fillText(cabe(t, a), cx, abajo ? y1 - al / 2 : y0 + al / 2); if (abajo) y1 -= al; else y0 += al; };
-  if (ET.neg) lin(negocioN(), 500, .085); lin(nomVenta(p), 700, .125); if (ET.precio) lin(plata(p.pv), 800, .17, true); lin(p.cod, 500, .095, true);
+  if (ET.neg) lin(negocioN(), 500, .085); lin(nomVenta(p), 700, .125); if (ET.precio && p.pv) lin(plata(p.pv), 800, .17, true); lin(p.cod, 500, .095, true);
   const u = Math.max(1, Math.min(5, Math.floor(w / (mods.length + 20)))), x0 = Math.round(cx - mods.length * u / 2); y0 = Math.round(y0 + h * .015); y1 = Math.round(y1 - h * .01);
   for (let i = 0; i < mods.length; i++) if (mods[i] === '1') g.fillRect(x0 + i * u, y0, u, y1 - y0);
 }

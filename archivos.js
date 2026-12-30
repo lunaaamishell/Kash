@@ -109,7 +109,7 @@ async function dibujarCatalogo(ps, o, sinFotos) {
       else { g.fillStyle = MC.tinta; g.font = `850 120px ${D}`; g.textAlign = 'center'; g.fillText(p.n.slice(0, 1).toUpperCase(), x + cw / 2, y + ih / 2 + 42); g.textAlign = 'left'; }
       g.restore(); g.fillStyle = MC.tinta; g.font = `650 30px ${F}`;
       const nm = caben(g, nomVenta(p), cw, 2), es = o.desc ? specsTxt(p) || p.desc : ''; nm.forEach((t, j) => g.fillText(t, x, y + ih + 36 + j * 33)); if (nm.length === 1 && es) { g.fillStyle = MC.gris; g.font = `450 25px ${F}`; g.fillText(caben(g, es, cw, 1)[0], x, y + ih + 69); }
-      if (o.precio) { g.fillStyle = MC.acento; g.font = `850 38px ${F}`; const yp = y + ih + (nm.length > 1 || es ? 108 : 78), t = plata(p.pv) + (p.uni && p.uni !== 'und' && p.pres !== 'paq' ? ' / ' + p.uni : ''); g.fillText(t, x, yp); if (o.mayor && p.pm) { const w = g.measureText(t).width + 16; g.fillStyle = MC.tinta; g.font = `450 25px ${F}`; g.fillText(caben(g, mayorTxt(p), cw - w, 1)[0], x + w, yp); } }
+      if (o.precio && p.pv) { g.fillStyle = MC.acento; g.font = `850 38px ${F}`; const yp = y + ih + (nm.length > 1 || es ? 108 : 78), t = plata(p.pv) + (p.uni && p.uni !== 'und' && p.pres !== 'paq' ? ' / ' + p.uni : ''); g.fillText(t, x, yp); if (o.mayor && p.pm) { const w = g.measureText(t).width + 16; g.fillStyle = MC.tinta; g.font = `450 25px ${F}`; g.fillText(caben(g, mayorTxt(p), cw - w, 1)[0], x + w, yp); } }
     }
     g.fillStyle = MC.linea; g.fillRect(56, H - 60, W - 112, 1.5); g.fillStyle = MC.tinta; g.font = `600 27px ${F}`; g.fillText(S.conf.tel ? 'Pedidos por WhatsApp: ' + S.conf.tel : 'Haz tu pedido por WhatsApp', 56, H - 18);
     if (tot > 1) { g.textAlign = 'right'; g.fillText(`${k + 1} de ${tot}`, W - 56, H - 18); }
@@ -122,7 +122,7 @@ const mayorTxt = p => `Por mayor ${plata(p.pm)}${p.mq ? ` desde ${cantTxt(p.mq)}
 function textoCatalogo(ps, o) {
   const l = [`*${negocioN()}*`]; if (o.nota) l.push(o.nota);
   const g = {}; ps.forEach(p => (g[p.cat || 'Otros'] ||= []).push(p));
-  for (const [c, x] of Object.entries(g)) { l.push('', `*${c.toUpperCase()}*`); x.forEach(p => l.push(`• ${nomVenta(p)}${o.precio ? ': ' + plata(p.pv) + (p.uni && p.uni !== 'und' && p.pres !== 'paq' ? ' / ' + p.uni : '') : ''}${o.precio && o.mayor && p.pm ? `\n   ${mayorTxt(p)}` : ''}${o.desc && (specsTxt(p) || p.desc) ? `\n   _${[specsTxt(p), p.desc].filter(Boolean).join('. ')}_` : ''}`)); }
+  for (const [c, x] of Object.entries(g)) { l.push('', `*${c.toUpperCase()}*`); x.forEach(p => l.push(`• ${nomVenta(p)}${o.precio && p.pv ? ': ' + plata(p.pv) + (p.uni && p.uni !== 'und' && p.pres !== 'paq' ? ' / ' + p.uni : '') : ''}${o.precio && o.mayor && p.pm ? `\n   ${mayorTxt(p)}` : ''}${o.desc && (specsTxt(p) || p.desc) ? `\n   _${[specsTxt(p), p.desc].filter(Boolean).join('. ')}_` : ''}`)); }
   l.push('', 'Escríbeme qué quieres y la cantidad, y te confirmo el pedido.');
   return l.join('\n');
 }

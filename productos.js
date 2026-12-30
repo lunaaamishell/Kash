@@ -125,3 +125,30 @@ A.okProducto = () => {
   clave = ''; cerrar(); if (nuevo && ac && ac.ctx !== 'inv' && cod) codigoEn(ac.ctx, cod);
   avisoHoja(abre ? `Guardado. Quedaron ${cantTxt(meta)} unidades individuales.` : nuevo ? 'Producto agregado.' : 'Producto guardado.'); return id;
 };
+
+/* ---------- productos sin precio ----------
+   Al traer una lista larga pueden quedar productos sin precio. No se dejan vender en $0: se pide el precio y queda guardado. */
+const sinPrecio = () => productos().filter(p => !p.pv), pTxt = p => p.pv ? plata(p.pv) : 'Sin precio', faltaPrecio = (c, p) => !p.pv && !(c.may && p.pm);
+const avisoPrecios = n => `<div class="avr" style="margin:12px 0 14px"><b>${n === 1 ? 'A 1 producto le falta el precio' : `A ${n} productos les falta el precio`}</b><span>Ponlos todos aquí, o de a uno cuando los vendas.</span><button class="bt" data-a="abrir" data-v="precios">Poner precios</button></div>`;
+H.precio = {
+  t: () => 'Falta el precio', h: a => { const p = S.prods[a.id], g = puede('inventario'); return `<p><b>${esc(nomVenta(p))}</b> todavía no tiene precio.</p>${campo('pp-v', '¿A cómo lo vendes?', inPlata('pp-v'))}${g && puede('costos') ? campo('pp-c', 'Lo que te cuesta (opcional)', inPlata('pp-c', p.pc)) : ''}<p class="sua">${g ? 'Queda guardado para las próximas ventas.' : 'Es solo para esta venta.'}</p>`; },
+  p: () => '<button class="bt p w" data-a="okPrecio">Agregar a la venta</button>'
+};
+A.okPrecio = () => {
+  const { id, c } = pila.at(-1).arg, v = aPlata($('#pp-v').value), k = $('#pp-c') ? aPlata($('#pp-c').value) : null, p = S.prods[id]; if (!v) { $('#pp-v').focus(); return avisoHoja('Escribe el precio.'); }
+  if (puede('inventario')) { guardar('productos', id, { ...p, pv: v, ...(k == null ? {} : { pc: k }) }); cerrar(); ponerEnCarro(c, id); } else { cerrar(); c.items.push({ p: id, n: nomVenta(p), q: 1, v, c: p.pc || 0, man: true }); }
+  if ($('#cb-b')) { $('#cb-b').value = ''; $('#cb-bs').innerHTML = ''; pintaLineas(); pintaTotal(); } if (c === C) guardaC(); if (U.tab === 'vender') V.vender.pinta(); pintaCarro();
+};
+H.precios = {
+  alta: true, t: () => 'Poner precios', pre: () => { X = { ids: sinPrecio().map(p => p.id), cat: '', q: '', por: {} }; }, fin: () => guardaPrecios(),
+  h: () => `<p class="sua">Escribe el precio y sigue con el otro. Se guarda solo.</p><input type="search" id="pr-q" data-i="prQ" placeholder="Buscar" aria-label="Buscar producto sin precio" autocomplete="off"><div class="chips" id="pr-k"></div><div id="pr-l"></div>`, p: () => '<button class="bt p w" data-a="cerrar">Listo</button>', ini: () => pintaPrecios()
+};
+function pintaPrecios() {
+  const l = X.ids.filter(id => S.prods[id] && !S.prods[id].arch).map(id => ({ id, ...S.prods[id] })), cs = [...new Set(l.map(p => p.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), v = buscaProd(X.q, l).filter(p => !X.cat || p.cat === X.cat), cos = puede('costos');
+  $('#pr-k').innerHTML = cs.length > 1 ? chips('prCat', [['', 'Todo'], ...cs.map(c => [c, c])], X.cat) : ''; $('#pr-k').hidden = cs.length < 2;
+  $('#pr-l').innerHTML = v.map(p => `<div class="prc"><b>${esc(nomVenta(p))}</b><span class="sua">Hay ${cantTxt(stockDe(p.id, tienda()))}<i class="azu" id="prk-${esc(p.id)}">${p.pv ? ' · Guardado' : ''}</i></span><div class="${cos ? 'col2' : ''}">${campo('prv-' + p.id, 'Precio de venta', inPlata('prv-' + p.id, p.pv, 'prV'))}${cos ? campo('prc-' + p.id, 'Te cuesta', inPlata('prc-' + p.id, p.pc, 'prV', 'Opcional')) : ''}</div></div>`).join('') || `<p class="sua" style="padding:14px 0">${l.length ? 'No hay productos así.' : 'Listo, todos tienen precio.'}</p>`;
+}
+let espPrecio = 0;
+function guardaPrecios() { clearTimeout(espPrecio); const por = X.por || {}; X.por = {}; for (const id in por) { const p = S.prods[id], n = { ...p, ...por[id] }; if (!p || n.pv === p.pv && n.pc === (p.pc || 0)) continue; guardar('productos', id, n); const k = $('#prk-' + id); if (k) k.textContent = n.pv ? ' · Guardado' : ''; } }
+I.prV = e => { const id = e.id.slice(4); (X.por[id] ||= {})[e.id.startsWith('prv') ? 'pv' : 'pc'] = aPlata(e.value); clearTimeout(espPrecio); espPrecio = setTimeout(guardaPrecios, 700); };
+I.prQ = e => { guardaPrecios(); X.q = e.value; pintaPrecios(); }; A.prCat = v => { guardaPrecios(); X.cat = v; pintaPrecios(); };

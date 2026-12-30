@@ -46,7 +46,14 @@ const mailOk = c => /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(c);
 const copia = async t => { try { await navigator.clipboard.writeText(t); avisoHoja('Copiado.'); } catch { avisoHoja('No se pudo copiar. Mantén presionado el texto y cópialo.'); } };
 const ocupa = async (b, f) => { const h = b.innerHTML; b.disabled = true; b.textContent = 'Un momento…'; try { return await f(); } finally { if (b.isConnected) { b.disabled = false; b.innerHTML = h; } } };
 const PU = { paso: 'entrar', codigo: '', correo: '', inv: null };
-const campoClave = (id, t, auto, sua = '') => `<div class="campo"><label for="${id}">${t}</label><div class="clv"><input id="${id}" type="password" autocomplete="${auto}" autocapitalize="none" spellcheck="false"><button type="button" data-a="puVer" data-v="${id}" aria-label="Mostrar u ocultar la clave">Ver</button></div>${sua ? `<p class="sua">${sua}</p>` : ''}</div>`;
+const campoClave = (id, t, auto, sua = '') => `<div class="campo"><label for="${id}">${t}</label><div class="clv"><input id="${id}" type="password" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" data-a="puVer" data-v="${id}"></button></div>${sua ? `<p class="sua">${sua}</p>` : ''}</div>`;
+// La clave se ve mientras se escribe. Si la llena el celular solo, queda tapada hasta que toquen Ver.
+function verClave(i, si) {
+  const f = document.activeElement === i, a = i.selectionStart, z = i.selectionEnd, b = i.nextElementSibling; i.type = si ? 'text' : 'password'; if (f) { i.focus(); i.setSelectionRange(a, z); }
+  b.innerHTML = ic(si ? 'ojono' : 'ojo') + (si ? 'Ocultar' : 'Ver'); b.setAttribute('aria-label', si ? 'Ocultar la clave' : 'Ver la clave');
+}
+const alistaClaves = d => $$('.clv input', d).forEach(i => verClave(i, true));
+document.addEventListener('input', e => { const i = e.target; if (i.matches('.clv input') && i.type === 'text' && i.value.length > 1 && (!e.inputType || i.matches(':autofill'))) verClave(i, false); });
 const PASO = {
   entrar: () => `<p>Entra con tu correo y tu clave.</p>${campo('pu-e', 'Correo', `<input id="pu-e" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(PU.correo || Nube.email)}">`)}${campoClave('pu-k', 'Clave', 'current-password')}<button class="bt p w" data-a="puEntrar" id="pu-ok">Entrar</button><button class="bt w" data-a="puPaso" data-v="codigo">Tengo una invitación o un código</button><button class="bt w li0" data-a="puPaso" data-v="olvido">Olvidé mi clave</button>`,
   codigo: () => `<p>Pega el enlace o el código que te mandaron.</p>${campo('pu-c', 'Enlace o código', `<textarea id="pu-c" rows="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KASH-…">${esc(PU.codigo)}</textarea>`)}<button class="bt p w" data-a="puMirar" id="pu-ok">Continuar</button><button class="bt w" data-a="puPaso" data-v="entrar">Ya tengo cuenta</button>`,
@@ -58,8 +65,9 @@ const PASO = {
 };
 function pintaPuerta() {
   const d = $('#puerta'), f = S.listo && Nube.afuera(); if (d.hidden !== !f) { d.hidden = !f; for (const x of ['header', '#vista', '#carro', '#nav', '#aviso']) $(x).inert = f; if (f) cerrarTodo(); else { d.dataset.k = ''; d.innerHTML = ''; } } if (!f) return;
-  const p = Nube.estado === 'sinsesion' ? PU.paso : PASO[Nube.estado] ? Nube.estado : 'conectando', k = [p, Nube.error, Nube.email, Nube.rol, p === 'conectando' && navigator.onLine, negocioN()].join('|'); if (d.dataset.k === k) return; d.dataset.k = k;
-  d.innerHTML = `<div class="ptop"><h1 class="nn">${esc(negocioN())}</h1></div><div class="pin">${p === 'entrar' || p === 'conectando' ? DIBUJO : ''}${Nube.error && p !== 'conectando' ? `<p class="roj">${esc(Nube.error)}</p>` : ''}${PASO[p]()}</div>`;
+  const p = Nube.estado === 'sinsesion' ? PU.paso : PASO[Nube.estado] ? Nube.estado : 'conectando', k = [p, Nube.error, Nube.email, Nube.rol, p === 'conectando' && navigator.onLine, negocioN()].join('|'); if (d.dataset.k === k) return; const mismo = d.dataset.p === p, va = mismo && $('#pu-k')?.value, ve = $('#pu-e')?.value, fo = d.contains(document.activeElement) && document.activeElement.id; d.dataset.k = k; d.dataset.p = p;
+  d.innerHTML = `<div class="ptop"><h1 class="nn">${esc(negocioN())}</h1></div><div class="pin">${p === 'entrar' || p === 'conectando' ? DIBUJO : ''}${Nube.error && p !== 'conectando' ? `<p class="roj">${esc(Nube.error)}</p>` : ''}${PASO[p]()}</div>`; alistaClaves(d);
+  if (mismo) { if (ve && $('#pu-e')) $('#pu-e').value = ve; if (va && $('#pu-k')) $('#pu-k').value = va; if (/^pu-[ek]$/.test(fo)) $('#' + fo)?.focus(); } // si algo falla, no se borra lo escrito
 }
 alCambiar(pintaPuerta);
 $('#puerta').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.target.id === 'pu-e') $('#pu-k')?.focus(); else $('#pu-ok')?.click(); });
@@ -67,7 +75,7 @@ const alPaso = p => { PU.paso = p; pintaPuerta(); $('#puerta').scrollTop = 0; };
 const miraCodigo = async () => { const r = await Nube.mirar(PU.codigo); if (r) { PU.inv = r; alPaso('crear'); } return r; };
 Object.assign(A, {
   puPaso: v => { if ($('#pu-e')) PU.correo = $('#pu-e').value.trim().toLowerCase(); alPaso(v); }, puRevisa: (_, b) => ocupa(b, async () => { await Nube.inicia(); await Nube.revisa(); }),
-  puVer: (v, b) => { const i = $('#' + v), t = i.type === 'text'; i.type = t ? 'password' : 'text'; b.textContent = t ? 'Ver' : 'Ocultar'; },
+  puVer: v => { const i = $('#' + v); verClave(i, i.type !== 'text'); },
   puEntrar: (_, b) => { const c = $('#pu-e').value.trim().toLowerCase(), k = $('#pu-k').value; PU.correo = c; if (!mailOk(c)) return avisoHoja('Revisa el correo.'); if (!k) return avisoHoja('Escribe tu clave.'); return ocupa(b, () => Nube.entrar(c, k)); },
   puMirar: (_, b) => { const c = Nube.leerCodigo($('#pu-c').value); if (!c) return avisoHoja('Ese código está incompleto. Pega el mensaje entero.'); PU.codigo = c; return ocupa(b, miraCodigo); },
   puCrear: (_, b) => { const c = PU.inv.correo || $('#pu-e').value.trim().toLowerCase(), k = $('#pu-k').value; PU.correo = c; if (!mailOk(c)) return avisoHoja('Revisa el correo.'); if (k.length < 8) return avisoHoja('La clave debe tener al menos 8 letras o números.'); return ocupa(b, async () => { if (await Nube.canjear(PU.codigo, k, c)) Object.assign(PU, { paso: 'entrar', codigo: '', inv: null }); }); },
@@ -88,7 +96,7 @@ const enlaceDe = c => location.origin + location.pathname + '#' + c;
 const msjInvita = () => `Te doy acceso a ${negocioN()}.\n\n1. Abre este enlace y crea tu clave:\n${enlaceDe(NV.cod)}\n\n2. Después instala la app: en iPhone, abre el enlace en Safari, toca Compartir y Agregar a pantalla de inicio. En Android, menú de Chrome e Instalar app.\n\nTu correo para entrar es ${NV.de}. El enlace sirve una sola vez y vence en 7 días.`;
 const cajaCodigo = () => !NV.cod ? '' : NV.de === Nube.email ? `<div class="tt"><b>Tu código de rescate</b><span class="cdg">${esc(NV.cod)}</span><span class="sua">Con él pones una clave nueva si la olvidas. Guárdalo donde solo tú lo veas: quien lo tenga puede entrar como dueña. No se vuelve a mostrar.</span><button class="bt" data-a="nvCopiaCod">${ic('copiar')}Copiar</button></div>` : `<div class="tt"><b>Mándale el enlace a ${esc(NV.de)}</b><span class="sua">Sirve una sola vez y vence en 7 días.</span><div class="col2"><a class="bt a" target="_blank" rel="noopener" href="${esc(enlaceWa(msjInvita(), ''))}">${ic('wa')}WhatsApp</a><button class="bt" data-a="nvCopia">${ic('copiar')}Copiar</button></div></div>`;
 H.nube = {
-  alta: true, viva: true, igual: true, pre: () => { NV = { rol: 'editor', de: '', cod: '' }; if (Nube.rol === 'dueno') Nube.equipoN(); }, t: () => 'Cuentas y acceso',
+  alta: true, viva: true, igual: true, pre: () => { NV = { rol: 'editor', de: '', cod: '' }; if (Nube.rol === 'dueno') Nube.equipoN(); }, t: () => 'Cuentas y acceso', ini: (_, d) => alistaClaves(d),
   h: () => {
     if (!Nube.cfg) return '<p>Esta copia de la app guarda todo solo en este dispositivo.</p>'; const d = Nube.rol === 'dueno', otros = Nube.miembros.filter(m => m.id !== Nube.uid), pend = Nube.invs.filter(i => i.rol !== 'dueno');
     return `${Nube.error ? `<p class="roj">${esc(Nube.error)}</p>` : Nube.estado !== 'listo' ? `<p>${navigator.onLine ? 'Conectando…' : 'No hay internet. Puedes seguir vendiendo: los cambios se suben cuando vuelva.'}</p>` : ''}<div class="tt"><div><span>Tu correo</span><b style="overflow-wrap:anywhere;text-align:right">${esc(Nube.email)}</b></div><div><span>Permiso</span><b>${ROL[Nube.rol] || ''}</b></div>${Nube.rol === 'lector' ? '' : `<div><span>Cambios por subir</span><b>${Nube.faltan()}</b></div>`}</div>
@@ -104,7 +112,7 @@ Object.assign(A, {
   nvTipo: (v, b) => { NV.rol = v; elegir(b); }, nvCopia: () => copia(msjInvita()), nvCopiaCod: () => copia(`Código de rescate de ${negocioN()}: ${NV.cod}`), nvRescate: (_, b) => invita(b, Nube.email, 'dueno', 3650), nvCancela: (v, b) => dosToques(b, () => Nube.cancelar(v), 'Toca otra vez'),
   nvInvita: (_, b) => { const c = $('#nv-n').value.trim().toLowerCase(); if (!mailOk(c)) return avisoHoja('Revisa el correo.'); if (c === Nube.email) return avisoHoja('Ese es tu correo.'); if (Nube.miembros.some(m => m.correo === c)) return avisoHoja('Ese correo ya tiene acceso.'); return invita(b, c, NV.rol); },
   nvNuevo: (v, b) => { const m = Nube.miembros.find(x => x.id === v); return m && invita(b, m.correo, m.rol); },
-  nvClave: async (_, b) => { const k = $('#nv-k').value; if (k.length < 8) return avisoHoja('La clave debe tener al menos 8 letras o números.'); if (await ocupa(b, () => Nube.cambiaClave(k))) { $('#nv-k').value = ''; avisoHoja('Clave cambiada.'); } }
+  nvClave: async (_, b) => { const k = $('#nv-k').value; if (k.length < 8) return avisoHoja('La clave debe tener al menos 8 letras o números.'); if (await ocupa(b, () => Nube.cambiaClave(k))) { $('#nv-k').value = ''; verClave($('#nv-k'), true); avisoHoja('Clave cambiada.'); } }
 });
 Object.assign(I, { nvRol: async e => { const v = e.dataset.k, r = e.value; e.blur(); if (await Nube.permiso(v, r)) avisoHoja(r ? 'Permiso cambiado.' : 'Acceso quitado.'); else refresca(); } });
 

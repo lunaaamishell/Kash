@@ -2,6 +2,7 @@
 /* Pantallas. V = secciones de abajo, H = hojas que se abren encima, A = acciones de botones (data-a), I = campos que reaccionan al escribir (data-i). */
 
 const IC = {
+  ojo: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', ojono: 'M4 4l16 16M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.3 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.2-.9M9.9 9.9a3 3 0 0 0 4.2 4.2',
   tienda: 'M3 10l2-6h14l2 6M4 12v8h16v-8M3 10a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0M10 20v-5h4v5', balance: 'M3 20.5h18M6 17v-6M12 17V5M18 17v-9', caja: 'M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9', deuda: 'M6 3h13v18H6zM3 7h3M3 12h3M3 17h3M10 8h5M10 12h5', mas: 'M4 6h16M4 12h16M4 18h16',
   buscar: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4', cod: 'M4 6v12M7.5 6v12M11 6v12M13.5 6v12M17 6v12M20 6v12', x: 'M6 6l12 12M18 6L6 18', add: 'M12 5v14M5 12h14', menos: 'M5 12h14', wa: 'M4 20l1.4-4A8 8 0 118 18.6zM9 10.5h6M9 13.5h4', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6', lapiz: 'M4 20l1-4L16 5l3 3L8 19z', ir: 'M9 6l6 6-6 6', ent: 'M17 7L7 17M7 9v8h8', sal: 'M7 17L17 7M9 7h8v8', gente: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 010 7M18 14c2.500.7 4 3.3 4 7', tabla: 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 10v9', mover: 'M4 8h15l-4-4M20 16H5l4 4', copiar: 'M8 8h12v12H8zM16 8V4H4v12h4', lista: 'M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 17h7', carro: 'M3 4h3l2.500 11h10L21 7H7M10 20h.01M17 20h.01'
 };
@@ -378,7 +379,7 @@ Object.assign(A, {
     i.value = miles(v); i.dispatchEvent(new Event('input', { bubbles: true })); if (i.isConnected && document.activeElement === i) i.setSelectionRange(i.value.length, i.value.length);
   }
 });
-document.addEventListener('mousedown', e => { if (e.target.closest('.cer button')) e.preventDefault(); }); // no se cierra el teclado
+document.addEventListener('mousedown', e => { if (e.target.closest('.cer button,.clv button')) e.preventDefault(); }); // no se cierra el teclado
 document.addEventListener('click', e => { if (!e.target.closest('.cer')) cierraCeros(); });
 
 /* ---------- eventos ---------- */

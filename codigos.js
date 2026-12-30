@@ -104,7 +104,7 @@ function deQr(c) { if (c.length <= 24 && !/[\s:/?]/.test(c)) return c; for (cons
 function visto(c) { const t = Date.now(); if (c === E.c && t - E.t < 1300) { E.t = t; return; } if (E.vez !== c) { E.vez = c; return; } E.vez = ''; E.c = c; E.t = t; recibe(c); }
 function recibe(t) {
   t = String(t).trim(); if (!t) return; const { ctx, uno } = E, c = porCodigo(t) ? t : deQr(t); if (!c) { pip(false); return avisoHoja('Ese QR es un enlace y no trae el número del producto. Usa el código de barras de rayitas.', 5000); }
-  const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && (faltaPrecio(ctx === 'k' ? K : C, pr) || faltaCant(ctx === 'k' ? K : C, pr));
+  const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && (faltaPrecio(ctx === 'k' ? K : C, pr) || faltaCant(ctx === 'k' ? K : C, pr) || dosFormas(pr));
   if (sinP || uno && (ctx === 'campo' || pr)) { pip(); cierraCam(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(pr && pr.id !== X.id ? `Ese código ya es de ${pr.n}.` : r.n); return; }
   const r = codigoEn(ctx, c), u = $('#es-u'); pip(!!r); if (!u) return;
   if (!r) { u.innerHTML = noEsta(c, ctx); return; }

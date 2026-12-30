@@ -58,12 +58,16 @@ function recalcular() {
   derivar(); S.cats = categorias();
 }
 
+// Un producto que se abre se cuenta siempre en unidades: 28 con paquete x12 son 2 cerrados y 4 sueltas. En una venta, pk dice cuántas trae el paquete que se vendió completo.
+const unds = i => i.q * (i.pk || 1), sinPaq = i => i.pk ? i.n.replace(/ \(paquete x[^)]*\)$/, '') : i.n;
+const partes = (p, s) => { if (p.pres !== 'suelto' || !(p.paq > 1)) return null; const c = Math.max(0, Math.floor(s / p.paq)); return [c, Math.round((s - c * p.paq) * 1000) / 1000]; };
+const dosFormas = p => p.pres === 'suelto' && p.paq > 1 && p.pvp > 0;
 function derivar() {
   const st = S.stock = {}, ab = S.abonado = {}, cont = S.cont = {}; // cont: productos a los que ya se les escribió cuántos hay
   const mas = (p, s, q) => { if (!p) return; (st[p] ||= {})[s || 'principal'] = Math.round(((st[p][s || 'principal'] || 0) + q) * 1000) / 1000; };
   for (const r of S.recs) {
     if (r.an) continue;
-    if (r.t === 'venta') r.items.forEach(i => mas(i.p, r.s, -i.q));
+    if (r.t === 'venta') r.items.forEach(i => mas(i.p, r.s, -unds(i)));
     else if (r.t === 'compra' || r.t === 'ajuste') r.items.forEach(i => { mas(i.p, r.s, i.q); cont[i.p] = true; });
     else if (r.t === 'traslado') r.items.forEach(i => { cont[i.p] = true; mas(i.p, r.s, -i.q); mas(i.p, r.s2, i.q); });
     else if (r.t === 'abono') ab[r.ref] = (ab[r.ref] || 0) + r.total;
@@ -106,7 +110,7 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- cálculos ---------- */
 // Si al vender el producto aún no tenía costo, se usa el que tenga ahora.
-const costoDe = i => i.c || S.prods[i.p]?.pc || 0;
+const costoDe = i => i.c || (S.prods[i.p]?.pc || 0) * (i.pk || 1);
 const ganancia = r => r.items.reduce((a, i) => a + i.q * (i.v - costoDe(i)), 0) - (r.desc || 0);
 // Plata que entró (+) o salió (−) de verdad, por forma de pago.
 function flujos(r) {
@@ -129,7 +133,7 @@ function resumen(recs) {
     if (r.t === 'venta') {
       o.fact += r.total; o.n++; o.gan += ganancia(r); o.dom += r.dom || 0;
       const f = r.sub ? 1 - (r.desc || 0) / r.sub : 1;
-      for (const i of r.items) { const p = o.prods[i.p || i.n] ||= { n: i.n, q: 0, v: 0, g: 0 }; p.q += i.q; p.v += i.q * i.v * f; p.g += i.q * (i.v * f - costoDe(i)); o.und += i.q; }
+      for (const i of r.items) { const p = o.prods[i.p || i.n] ||= { n: sinPaq(i), q: 0, v: 0, g: 0 }; p.q += unds(i); p.v += i.q * i.v * f; p.g += i.q * (i.v * f - costoDe(i)); o.und += unds(i); }
       const v = r.venN || 'Dueño'; (o.vend[v] ||= { v: 0, n: 0 }); o.vend[v].v += r.total; o.vend[v].n++;
     } else if (r.t === 'gasto') { o.gastos += r.total; o.cats[r.cat] = (o.cats[r.cat] || 0) + r.total; }
     else if (r.t === 'ingreso') { o[r.cat === 'Aporte propio' ? 'aporte' : 'otros'] += r.total; o.ingr[r.cat] = (o.ingr[r.cat] || 0) + r.total; } // la plata que pone el dueño entra a la caja, pero no es ganancia

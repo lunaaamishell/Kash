@@ -13,7 +13,7 @@ function resumenG(vs) {
   const o = { gan: 0, vend: 0, costo: 0, n: 0, und: 0, prods: {}, cats: {}, sem: Array(7).fill(0), sin: {} };
   for (const r of vs) {
     const g = ganancia(r), v = r.total - (r.dom || 0); o.gan += g; o.vend += v; o.costo += v - g; o.n++; o.sem[deIso(r.f).getDay()] += g; const f = r.sub ? 1 - (r.desc || 0) / r.sub : 1;
-    for (const i of r.items) { const c = costoDe(i), x = i.q * (i.v * f - c), p = o.prods[i.p || i.n] ||= { n: i.n, q: 0, v: 0, c: 0, g: 0 }; p.q += i.q; p.v += i.q * i.v * f; p.c += i.q * c; p.g += x; o.und += i.q; o.cats[catDe(i)] = (o.cats[catDe(i)] || 0) + x; if (!c) o.sin[i.p || i.n] = i.n; }
+    for (const i of r.items) { const c = costoDe(i), x = i.q * (i.v * f - c), p = o.prods[i.p || i.n] ||= { n: sinPaq(i), q: 0, v: 0, c: 0, g: 0 }; p.q += unds(i); p.v += i.q * i.v * f; p.c += i.q * c; p.g += x; o.und += unds(i); o.cats[catDe(i)] = (o.cats[catDe(i)] || 0) + x; if (!c) o.sin[i.p || i.n] = i.n; }
   }
   o.margen = o.vend ? o.gan / o.vend * 100 : 0; o.prom = o.n ? o.gan / o.n : 0; return o;
 }

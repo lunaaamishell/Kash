@@ -1,10 +1,10 @@
 'use strict';
-/* ¿Cuándo llegó?: la fecha y las cuentas de cada compra de un producto, y la campanita de notificaciones.
+/* ¿Cuándo llegó?: la fecha y las cuentas de cada compra de un producto. Lo que ya cumplió el tiempo sale en rojo.
    Nada de esto se guarda aparte: se calcula con los registros. La primera compra es la del día en que se creó el producto.
    Una compra nueva es un registro {t:'compra'} o {t:'ajuste', motivo:'Llegó mercancía'} con nu:true en el artículo; c0 y v0 son el costo y el precio que tenía antes.
    Se vende primero lo más viejo. lle, mes (en el producto) y fl, mes (en el artículo) son la fecha y los meses de aviso cambiados a mano. */
 
-IC.reloj = 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3.500 2'; IC.campana = 'M5.500 17.500V11a6.500 6.500 0 0113 0v6.500zM3.500 17.500h17M10 21h4';
+IC.reloj = 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3.500 2';
 const mesesG = () => S.conf.meses || 6, mesesTxt = n => n === 1 ? '1 mes' : `${n} meses`;
 const masMeses = (s, n) => { const d = deIso(s), x = new Date(d.getFullYear(), d.getMonth() + n, 1), u = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(d.getDate(), u)); return isoDe(x); };
 const fechaAno = s => `${fechaCorta(s)} ${s.slice(0, 4)}`;
@@ -45,7 +45,7 @@ const llegaron = u => u.r ? u.q : red3(u.rem + u.ven);
 function pintaLotes() {
   const e = $('#p-lo'), p = { id: X.id, ...S.prods[X.id] }; if (!e) return; e.hidden = !!p.libre; if (p.libre) return;
   const l = lotesDe(X.id), k = Math.min(X.lo ?? l.length - 1, l.length - 1), u = l[k], sc = porContar(p), varias = l.length > 1, inv = puede('inventario'), cos = puede('costos'), fi = (a, b, c = '') => b ? `<div${c ? ` class="${c}"` : ''}><span>${a}</span><b style="text-align:right">${b}</b></div>` : '', ya = u.cumple <= hoy();
-  e.innerHTML = `<div class="tt num lo">${varias ? `<div class="chips">${chips('loteV', l.map((_, i) => [String(i), compraN(i)]), String(k))}</div>` : ''}${fi('Llegó', fechaAno(u.f))}${fi('Proveedor', esc(u.prov))}${varias ? fi('Llegaron', cuTxt(p, llegaron(u))) + (cos ? fi(p.pres === 'suelto' ? 'Costo de cada unidad' : 'Te costó cada uno', u.costo ? plata(u.costo) : '') : '') + fi('Precio de venta', u.precio ? plata(u.precio) : '') : ''}${fi('Vendidos', u.ven ? `${cantTxt(u.ven)}, por ${plata(u.plata)}` : varias ? 'Ninguno todavía' : '')}${varias && cos && u.costo && u.ven ? fi('Ganancia', plata(u.plata - u.ven * u.costo)) : ''}${varias || !sc ? fi('Quedan', sc && k === l.length - 1 ? 'Sin contar' : u.rem ? cuTxt(p, u.rem) : 'Se acabó') : ''}${fi(ya ? 'Cumplió ' + mesesTxt(u.meses) : 'Te aviso a los ' + mesesTxt(u.meses), fechaAno(u.cumple), ya && (u.rem || sc) ? 'roj' : '')}${inv ? `<div class="lob"><button class="bt a" data-a="llego">${ic('add')}Llegó más mercancía</button><button class="bt" data-a="loteEd" data-v="${k}">Cambiar fecha</button></div>` : ''}</div>`;
+  e.innerHTML = `<div class="tt num lo">${varias ? `<div class="chips">${chips('loteV', l.map((_, i) => [String(i), compraN(i)]), String(k))}</div>` : ''}${fi('Llegó', fechaAno(u.f))}${fi('Proveedor', esc(u.prov))}${varias ? fi('Llegaron', cuTxt(p, llegaron(u))) + (cos ? fi(p.pres === 'suelto' ? 'Costo de cada unidad' : 'Te costó cada uno', u.costo ? plata(u.costo) : '') : '') + fi('Precio de venta', u.precio ? plata(u.precio) : '') : ''}${fi('Vendidos', u.ven ? `${cantTxt(u.ven)}, por ${plata(u.plata)}` : varias ? 'Ninguno todavía' : '')}${varias && cos && u.costo && u.ven ? fi('Ganancia', plata(u.plata - u.ven * u.costo)) : ''}${varias || !sc ? fi('Quedan', sc && k === l.length - 1 ? 'Sin contar' : u.rem ? cuTxt(p, u.rem) : 'Se acabó') : ''}${fi(ya ? 'Cumplió ' + mesesTxt(u.meses) : 'Cumple ' + mesesTxt(u.meses), fechaAno(u.cumple), ya && (u.rem || sc) ? 'roj' : '')}${inv ? `<div class="lob"><button class="bt a" data-a="llego">${ic('add')}Llegó más mercancía</button><button class="bt" data-a="loteEd" data-v="${k}">Cambiar fecha</button></div>` : ''}</div>`;
   const on = $('.chips .on', e); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 20;
 }
 const huellaP = () => { leeP(); const { f, lle, mes, ...p } = armaP(); return JSON.stringify([p, X.fm]); };
@@ -102,9 +102,10 @@ Object.assign(A, { sumaYa: () => { const a = pila.at(-1).arg; cerrar(); cerrar()
 const LL = { q: '', v: '', tope: 60 };
 const todosLotes = () => productos().filter(p => !p.libre).flatMap(p => lotesDe(p.id).map(u => ({ ...u, p, queda: u.rem > 0 || porContar(p) })));
 const yaCumplio = u => u.queda && u.cumple <= hoy();
+const llegoTxt = () => { const n = todosLotes().filter(yaCumplio).length; return n ? `${n} ${n === 1 ? 'producto ya cumplió' : 'productos ya cumplieron'} el tiempo de aviso` : 'La fecha en que entró cada mercancía, y aviso a los ' + mesesTxt(mesesG()); };
 H.llegadas = {
   alta: true, viva: true, pre: v => { Object.assign(LL, { q: '', v: v || '', tope: 60 }); }, t: () => '¿Cuándo llegó?',
-  h: () => `<p class="sua">Aquí queda la fecha en que entró cada producto. Cuando cumpla el tiempo y todavía te quede, te sale en la campanita.</p>${campo('ll-m', 'Avisarme cuando cumpla', `<select id="ll-m" data-i="mesesG">${opMeses(mesesG())}</select>`, 'Sirve para todos. En cada producto puedes poner otro tiempo.')}${conX(`<input type="search" id="ll-b" data-i="llBusca" placeholder="Buscar producto" aria-label="Buscar producto" autocomplete="off" value="${esc(LL.q)}">`)}<div class="chips" id="ll-k"></div><div id="ll-l"></div>`, ini: () => pintaLlegadas()
+  h: () => `<p class="sua">Aquí queda la fecha en que entró cada producto. Lo que ya cumplió el tiempo y todavía te queda sale en rojo, en “Ya cumplieron”.</p>${campo('ll-m', 'Avisarme cuando cumpla', `<select id="ll-m" data-i="mesesG">${opMeses(mesesG())}</select>`, 'Sirve para todos. En cada producto puedes poner otro tiempo.')}${conX(`<input type="search" id="ll-b" data-i="llBusca" placeholder="Buscar producto" aria-label="Buscar producto" autocomplete="off" value="${esc(LL.q)}">`)}<div class="chips" id="ll-k"></div><div id="ll-l"></div>`, ini: () => pintaLlegadas()
 };
 function pintaLlegadas() {
   if (!$('#ll-l')) return; const t = todosLotes(), cu = t.filter(yaCumplio), va = t.filter(u => lotesDe(u.id).length > 1), ok = new Set(buscaProd(LL.q).map(p => p.id));
@@ -115,41 +116,6 @@ function pintaLlegadas() {
 Object.assign(A, { llVer: v => { LL.v = v; LL.tope = 60; pintaLlegadas(); }, llMas: () => { LL.tope += 120; pintaLlegadas(); } });
 I.llBusca = e => { LL.q = e.value; LL.tope = 60; pintaLlegadas(); };
 Cambio.mesesG = e => { const n = +e.value; e.blur(); if (S.soloVer && S.modo !== 'demo') { avisoHoja('Tu acceso es solo para ver.'); return refresca(); } guardarConf({ meses: n }); pintaLlegadas(); avisoHoja(`Listo. Te aviso cuando la mercancía cumpla ${mesesTxt(n)}.`); };
-
-/* ---------- campanita ----------
-   Cada aviso tiene una o varias claves. Las vistas y las quitadas quedan en este celular; si un aviso deja de aplicar, su clave se olvida y puede volver a salir. */
-let memDemo = {}; const leeAv = k => S.modo === 'demo' ? memDemo[k] || [] : ls.get(k, []), ponAv = (k, v) => { if (S.modo === 'demo') memDemo[k] = v; else ls.set(k, v); };
-const lista3 = (l, f) => l.slice(0, 3).map(f).join(', ') + (l.length > 3 ? ` y ${l.length - 3} más` : '');
-function avisosHoy() {
-  const no = new Set(leeAv('avisosNo')), l = [], h = hoy(), g = {};
-  for (const u of todosLotes()) if (yaCumplio(u)) { const k = `m:${u.id}:${u.n}:${u.cumple}`; if (!no.has(k)) (g[u.cumple + '|' + u.meses] ||= []).push({ ...u, k }); }
-  for (const [c, x] of Object.entries(g).sort((a, b) => a[0] < b[0] ? 1 : -1)) {
-    const m = mesesTxt(x[0].meses); if (x.length > 3) l.push({ ks: x.map(u => u.k), i: 'reloj', t: `${x.length} productos cumplieron ${m} desde que llegaron`, s: `${lista3(x, u => nomP(u.p))}. Todavía te quedan.`, a: 'avLleg', f: c.slice(0, 10) });
-    else x.forEach(u => l.push({ ks: [u.k], p: u.p, t: `${nomP(u.p)} cumplió ${m} desde que llegó`, s: `Llegó el ${fechaAno(u.f)}. ${porContar(u.p) && !u.rem ? 'No está contado cuántos quedan.' : `Todavía ${u.rem === 1 ? 'queda' : 'quedan'} ${cuTxt(u.p, u.rem)}.`}`, a: 'abrir', v: 'producto', id: u.id, f: u.cumple }));
-  }
-  for (const lado of ['cobrar', 'pagar']) for (const d of porPersona(lado)) { const k = `d:${lado}:${d.k}:${d.v}`; if (d.v && d.v < h && !no.has(k)) l.push({ ks: [k], i: 'deuda', t: lado === 'cobrar' ? `${d.n} te debe ${plata(d.s)}` : `Le debes ${plata(d.s)} a ${d.n}`, s: `Debía pagarse el ${fechaAno(d.v)}.`, a: 'avDeuda', v: d.k, id: lado, f: d.v }); }
-  const po = pocos().filter(p => !no.has('p:' + p.id)).map(p => ({ ...p, h: stockDe(p.id, tienda()) })).sort((a, b) => b.h - a.h), que = p => p.h > 0 ? `${p.h === 1 ? 'queda' : 'quedan'} ${cantTxt(p.h)}` : 'se agotó';
-  if (po.length > 3) { const ag = po.filter(p => p.h <= 0).length, q = po.length - ag; l.push({ ks: po.map(p => 'p:' + p.id), i: 'caja', t: [q && `${q} ${q === 1 ? 'producto se está agotando' : 'productos se están agotando'}`, ag && `${ag} ${q ? '' : ag === 1 ? 'producto ' : 'productos '}ya se ${ag === 1 ? 'agotó' : 'agotaron'}`].filter(Boolean).join(' y '), s: lista3(po, p => `${nomP(p)} (${que(p)})`), a: 'avPocos', f: '' }); }
-  else po.forEach(p => l.push({ ks: ['p:' + p.id], p, t: p.h > 0 ? `${nomP(p)} se está agotando` : `${nomP(p)} se agotó`, s: p.h > 0 ? `Solo ${que(p)}.` : 'Ya no queda en el inventario.', a: 'abrir', v: 'producto', id: p.id, f: '' }));
-  return l;
-}
-const sinVer = l => { const v = new Set(leeAv('avisosVi')); return l.filter(x => x.ks.some(k => !v.has(k))); };
-function pintaCampana() {
-  const b = $('#camp'); if (!b) return; b.hidden = !S.listo; const n = S.listo ? sinVer(avisosHoy()).length : 0, k = String(n); if (b.dataset.k === k) return; b.dataset.k = k;
-  b.innerHTML = ic('campana') + (n ? `<i>${n > 99 ? '99+' : n}</i>` : ''); b.setAttribute('aria-label', n ? `Notificaciones: ${n} sin ver` : 'Notificaciones');
-}
-H.avisos = {
-  alta: true, viva: true, t: () => 'Notificaciones',
-  pre: () => { const l = avisosHoy(), t = l.flatMap(x => x.ks), s = new Set(t); X = { nue: new Set(sinVer(l).flatMap(x => x.ks[0])) }; ponAv('avisosVi', t); ponAv('avisosNo', leeAv('avisosNo').filter(k => aplica(k) || s.has(k))); pintaCampana(); },
-  h: () => { const l = avisosHoy(); return l.length ? `<div>${l.map((x, i) => `<div class="noti${X.nue.has(x.ks[0]) ? ' nue' : ''}"><button class="mv" data-a="${x.a}" data-v="${esc(x.v || '')}" data-id="${esc(x.id || '')}">${x.p ? mini(x.p) : `<span class="mi">${ic(x.i)}</span>`}<span><b>${esc(x.t)}</b><span class="sua">${esc(x.s)}</span>${x.f ? `<span class="sua cua">${esc(haceTxt(x.f))}</span>` : ''}</span></button><button class="nx" data-a="avQuita" data-v="${i}" aria-label="Quitar esta notificación">${ic('x')}</button></div>`).join('')}</div>` : `<div class="vacio" style="padding-top:40px"><span class="camg">${ic('campana')}</span><h2>No tienes notificaciones</h2><p class="sua">Aquí te aviso cuando un producto se esté agotando, cuando una mercancía cumpla ${mesesTxt(mesesG())} sin venderse y cuando se venza una deuda.</p></div>`; }
-};
-// Una clave quitada se recuerda mientras siga aplicando.
-const aplica = k => { const [t, id] = k.split(':'); return t === 'p' ? pocos().some(p => p.id === id) : t === 'm' ? !!S.prods[id] : true; };
-const haceTxt = f => { const n = dias(f); return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : n < 60 ? `Hace ${n} días` : `Hace ${Math.floor(n / 30)} meses`; };
-Object.assign(A, {
-  avQuita: i => { const x = avisosHoy()[i]; if (!x) return; ponAv('avisosNo', [...new Set([...leeAv('avisosNo'), ...x.ks])]); refresca(); },
-  avLleg: () => { cerrar(); abrir('llegadas', 'ya'); }, avPocos: () => { cerrarTodo(); U.inv = 'poco'; U.invq = ''; clave = ''; A.tab('inv'); }, avDeuda: (v, b) => { U.lado = b.dataset.id; abrir('persona', v); }
-});
 
 /* ---------- el nombre se completa solo, como en Excel ----------
    Mientras se escribe sale en gris lo que falta de la palabra. Enter (o tocar lo gris) la copia; si no, se sigue escribiendo normal. */

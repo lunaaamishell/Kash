@@ -24,7 +24,7 @@ function codigoEn(ctx, c) {
   if (ctx === 'inv') { abrir('producto', p.id); return { n: p.n }; }
   if (ctx === 'et') { ET.n[p.id] = (ET.n[p.id] || 0) + 1; pintaEt(); return { n: p.n, q: ET.n[p.id] }; }
   if (ctx === 'x') { let i = X.items.find(i => i.p === p.id); if (!i) X.items.unshift(i = lineaX(p, 0, $('#x-l').dataset.k)); i.q = Math.round(((i.q || 0) + 1) * 1000) / 1000; pintaX(); return { n: p.n, q: i.q }; }
-  const k = ctx === 'k' ? K : C; ponerEnCarro(k, p.id);
+  const k = ctx === 'k' ? K : C; if (ponerEnCarro(k, p.id) === false) return { n: p.n, mal: true };
   if (ctx === 'k') { pintaLineas(); pintaTotal(); } else { guardaC(); if (U.tab === 'vender') V.vender.pinta(); pintaCarro(); }
   return { n: p.n, q: k.items.filter(i => i.p === p.id).reduce((a, i) => a + i.q, 0) };
 }
@@ -32,7 +32,7 @@ let codNuevo = '', alCrear = null;
 const noEsta = (c, ctx) => `<div class="tt"><b>El código ${esc(c)} no está en tu inventario</b>${puede('inventario') ? `<button class="bt p w" data-a="crearCod" data-v="${esc(c)}" data-c="${ctx}">${ic('add')}Crear producto con este código</button>` : '<span class="sua">Pídele al dueño que lo agregue.</span>'}</div>`;
 H.nocod = { t: () => 'Código nuevo', h: a => noEsta(a.c, a.ctx), p: () => '<button class="bt w" data-a="cerrar">Cancelar</button>' };
 A.crearCod = (c, b) => { const ctx = b.dataset.c; if (pila.at(-1)?.nom === 'nocod') cerrar(); else cierraCam(); codNuevo = c; alCrear = { ctx, c }; abrir('producto'); };
-A.codPropio = (_, b) => { const f = () => { $('#p-b').value = nuevoCodigo($('#p-k').value, $('#p-n').value); verCodigo(); }; $('#p-b').value.trim() ? dosToques(b, f, 'Ya tiene código. Toca otra vez para cambiarlo') : f(); };
+A.codPropio = (_, b) => { const f = () => { const p = S.prods[X.id] || {}; $('#p-b').value = nuevoCodigo($('#p-k')?.value ?? p.cat, $('#p-n')?.value ?? p.n); verCodigo(); }; $('#p-b').value.trim() ? dosToques(b, f, 'Ya tiene código. Toca otra vez para cambiarlo') : f(); };
 A.guardaImprime = () => { if (!$('#p-b').value.trim()) return avisoHoja('Primero ponle un código.'); const id = A.okProducto(); if (id) abrir('etiquetas', id); };
 I.codP = e => { const c = limpiaCod(e.value); if (c !== e.value) e.value = c; clearTimeout(I.codP.t); I.codP.t = setTimeout(verCodigo, 350); };
 // Dibuja el código en la ficha del producto apenas se crea, se escribe o se escanea.
@@ -106,7 +106,7 @@ function recibe(t) {
   t = String(t).trim(); if (!t) return; const { ctx, uno } = E, c = porCodigo(t) ? t : deQr(t); if (!c) { pip(false); return avisoHoja('Ese QR es un enlace y no trae el número del producto. Usa el código de barras de rayitas.', 5000); }
   const pr = porCodigo(c), sinP = pr && /^(venta|k)$/.test(ctx) && (faltaPrecio(ctx === 'k' ? K : C, pr) || faltaCant(ctx === 'k' ? K : C, pr) || dosFormas(pr));
   if (sinP || uno && (ctx === 'campo' || pr)) { pip(); cierraCam(); const r = codigoEn(ctx, c); if (ctx === 'campo') avisoHoja(pr && pr.id !== X.id ? `Ese código ya es de ${pr.n}.` : r.n); return; }
-  const r = codigoEn(ctx, c), u = $('#es-u'); pip(!!r); if (!u) return;
+  const r = codigoEn(ctx, c), u = $('#es-u'); pip(!!r && !r.mal); if (!u || r?.mal) return;
   if (!r) { u.innerHTML = noEsta(c, ctx); return; }
   E.ult = [r, ...E.ult.filter(x => x.n !== r.n)].slice(0, 2);
   u.innerHTML = E.ult.map((x, i) => `<div class="li"><b${i ? ' style="font-weight:500"' : ''}>${esc(x.n)}</b><span class="to num azu">${cantTxt(x.q)}</span></div>`).join('');
@@ -118,11 +118,11 @@ Cambio.fotoCod = async e => {
 };
 
 /* ---------- lector Bluetooth o USB: escribe muy rápido y termina con Enter ---------- */
-const CTX_HOJA = { cobrar: 'k', compra: 'x', conteo: 'x', traslado: 'x', producto: 'campo', etiquetas: 'et' };
+const CTX_HOJA = { cobrar: 'k', compra: 'x', conteo: 'x', traslado: 'x', producto: 'campo', codigo: 'campo', etiquetas: 'et' };
 function delLector(c) {
   const h = pila.at(-1)?.nom;
   const ctx = h ? CTX_HOJA[h] : U.tab === 'inv' ? 'inv' : 'venta'; if (!ctx) return avisoHoja('Cierra esta ventana para escanear.');
-  const r = codigoEn(ctx, c); if (!r) return abrir('nocod', { c, ctx }); if (ctx !== 'inv') avisoHoja(r.q ? `${r.n}: ${cantTxt(r.q)}` : r.n, 1800);
+  const r = codigoEn(ctx, c); if (!r) return abrir('nocod', { c, ctx }); if (ctx !== 'inv' && !r.mal) avisoHoja(r.q ? `${r.n}: ${cantTxt(r.q)}` : r.n, 1800);
 }
 let _buf = '', _tb = 0;
 document.addEventListener('keydown', e => {
@@ -134,7 +134,7 @@ document.addEventListener('keydown', e => {
 function enterCodigo(e) {
   const ctx = { bv: 'venta', bi: 'inv', 'cb-b': 'k', 'x-b': 'x', 'et-b': 'et' }[e.id], c = e.value.trim(); if (!ctx || !c) return false;
   if (!porCodigo(c) && !/^\d{7,14}$/.test(c)) return false;
-  e.value = ''; I[e.dataset.i]?.(e); const r = codigoEn(ctx, c); if (!r) abrir('nocod', { c, ctx }); else if (ctx !== 'inv') avisoHoja(r.q ? `${r.n}: ${cantTxt(r.q)}` : r.n, 1800); return true;
+  e.value = ''; I[e.dataset.i]?.(e); const r = codigoEn(ctx, c); if (!r) abrir('nocod', { c, ctx }); else if (ctx !== 'inv' && !r.mal) avisoHoja(r.q ? `${r.n}: ${cantTxt(r.q)}` : r.n, 1800); return true;
 }
 
 /* ---------- etiquetas ---------- */
@@ -147,21 +147,37 @@ H.etiquetas = {
   p: () => '<button class="bt p w" id="et-ok" data-a="etVer"></button>', ini: () => pintaEt()
 };
 function pintaEt() {
-  const l = buscaProd(ET.q), sin = productos().filter(p => !p.cod).length; if (!$('#et-l')) return;
+  const l = buscaProd(ET.q), sin = productos().filter(p => !p.cod).length, inv = puede('inventario'); if (!$('#et-l')) return;
   $('#et-x').innerHTML = sin && puede('inventario') ? `<button class="bt a w" data-a="etCrear">${ic('cod')}Crear código a ${sin} ${sin === 1 ? 'producto que no tiene' : 'productos que no tienen'}</button>` : '';
-  $('#et-l').innerHTML = l.map(p => `<div class="li"><div><b>${esc(p.n)}</b><br><span class="sua">${p.cod ? esc(p.cod) : 'Sin código'}</span></div>${p.cod ? `<div class="can"><button data-a="etMas" data-v="${esc(p.id)}" data-d="-1" aria-label="Quitar una">${ic('menos')}</button><input id="et-${esc(p.id)}" data-i="etN" data-k="${esc(p.id)}" inputmode="numeric" aria-label="Cantidad de etiquetas" value="${ET.n[p.id] || 0}"><button data-a="etMas" data-v="${esc(p.id)}" data-d="1" aria-label="Agregar una">${ic('add')}</button></div>` : ''}</div>`).join('') || '<p class="sua">No hay productos con ese nombre.</p>'; botonEt();
+  $('#et-l').innerHTML = l.map(p => `<div class="li"><div><b>${esc(p.n)}</b><br><span class="sua">${p.cod ? esc(p.cod) + (inv ? `<button class="pts" data-a="codEd" data-v="${esc(p.id)}" aria-label="Más opciones del código">${ic('puntos')}</button>` : '') : 'Sin código'}</span></div>${p.cod ? `<div class="can"><button data-a="etMas" data-v="${esc(p.id)}" data-d="-1" aria-label="Quitar una">${ic('menos')}</button><input id="et-${esc(p.id)}" data-i="etN" data-k="${esc(p.id)}" inputmode="numeric" aria-label="Cantidad de etiquetas" value="${ET.n[p.id] || 0}"><button data-a="etMas" data-v="${esc(p.id)}" data-d="1" aria-label="Agregar una">${ic('add')}</button></div>` : inv ? `<button class="bt" data-a="codEd" data-v="${esc(p.id)}">Agregar código</button>` : ''}</div>`).join('') || '<p class="sua">No hay productos con ese nombre.</p>'; botonEt();
 }
 const botonEt = () => { const n = etLista().length, b = $('#et-ok'); b.disabled = !n; b.textContent = `Crear ${n} ${n === 1 ? 'etiqueta' : 'etiquetas'}`; };
 const guardaEt = () => ls.set('etiq', { fmt: ET.fmt, tipo: ET.tipo, precio: ET.precio, neg: ET.neg });
 Object.assign(A, {
   etTipo: (v, b) => { ET.tipo = v; elegir(b); guardaEt(); }, etMas: (v, b) => { ET.n[v] = Math.max(0, (ET.n[v] || 0) + +b.dataset.d); $('#et-' + CSS.escape(v)).value = ET.n[v]; botonEt(); },
   etTodos: v => { ET.n = {}; if (v !== '0') buscaProd(ET.q).forEach(p => { if (p.cod) ET.n[p.id] = v === '1' ? 1 : p.libre ? 1 : Math.max(0, Math.floor(stockDe(p.id, tienda()))); }); pintaEt(); },
-  etCrear: () => { let n = 0; for (const p of productos()) if (!p.cod) { guardar('productos', p.id, { ...S.prods[p.id], cod: nuevoCodigo(p.cat, p.n) }); n++; } pintaEt(); avisoHoja(`${n} ${n === 1 ? 'código creado' : 'códigos creados'}.`); },
+  etCrear: (_, b) => dosToques(b, () => { let n = 0; for (const p of productos()) if (!p.cod) { guardar('productos', p.id, { ...S.prods[p.id], cod: nuevoCodigo(p.cat, p.n) }); n++; } pintaEt(); avisoHoja(`${n} ${n === 1 ? 'código creado' : 'códigos creados'}.`); }, 'Se crean todos. Toca otra vez para confirmar'),
   etVer: async (_, b) => { const l = etLista(); if (l.length > 600) return avisoHoja('Son demasiadas. Haz máximo 600 a la vez.'); b.disabled = true; b.textContent = 'Creando etiquetas…'; try { await cargarBarras(); etPag = paginasEt(l); etUno = await etPag[0](); abrir('etver'); } catch (e) { console.error(e); avisoHoja(e?.message || 'No se pudieron crear las etiquetas.'); } finally { if ($('#et-ok')) botonEt(); } },
   etPdf: async (_, b) => { const h = b.innerHTML; b.disabled = true; b.textContent = 'Preparando PDF…'; try { await bajar(`Etiquetas ${nomNeg()}.pdf`, await hacerPdf(etPag, TAM[ET.fmt][3])); } finally { b.disabled = false; b.innerHTML = h; } }, etImg: async () => bajar(`Etiqueta ${nomNeg()}.png`, await aBlob(etUno))
 });
 Object.assign(I, { etOp: () => { ET.fmt = $('#et-f').value; ET.precio = $('#et-p').checked; ET.neg = $('#et-g').checked; guardaEt(); }, etBusca: e => { ET.q = e.value; pintaEt(); }, etN: e => { ET.n[e.dataset.k] = Math.min(600, aPlata(e.value)); botonEt(); } });
 let etPag = [], etUno = null;
+/* ---------- agregar o cambiar el código de un producto ----------
+   Para cambiarlo hay que tocar los tres puntos, escribir el nuevo y confirmar: un toque sin querer no daña el que ya tenía. */
+IC.puntos = 'M5 12h.01M12 12h.01M19 12h.01';
+H.codigo = {
+  pre: id => { X = { id, codEsc: '' }; }, t: id => S.prods[id].cod ? 'Cambiar código' : 'Agregar código',
+  h: id => { const p = S.prods[id]; return `<p><b>${esc(nomVenta(p))}</b></p>${p.cod ? `<div class="tt"><div><span>Código de ahora</span><b>${esc(p.cod)}</b></div><span class="sua">Si lo cambias, las etiquetas que ya imprimiste con ese código dejan de servir.</span></div>` : ''}<div class="campo"><label for="p-b">${p.cod ? 'Código nuevo' : 'Código'}</label><div class="fila"><input id="p-b" class="g" data-i="codP" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Ej.: CUA-001"><button class="bt" data-a="escanear" data-v="campo" aria-label="Escanear código">${ic('cod')}</button></div><div class="sug"><button data-a="codPropio">Crear código propio</button></div><p class="sua">Con letras, máximo 8 y sin ñ ni tildes. Si es de fábrica, escanéalo.</p><div class="tira" id="p-cv" style="margin-top:8px" hidden></div></div>`; },
+  p: id => S.prods[id].cod ? '<div class="col2"><button class="bt" data-a="cerrar">Dejar como está</button><button class="bt p" data-a="okCodigo">Cambiarlo</button></div>' : '<button class="bt p w" data-a="okCodigo">Guardar código</button>'
+};
+Object.assign(A, {
+  codEd: v => abrir('codigo', v),
+  okCodigo: (_, b) => {
+    const id = X.id, p = S.prods[id], c = $('#p-b').value.trim(), o = c && productos().find(x => x.id !== id && x.cod && mismoCod(x.cod, c)); if (!c) { $('#p-b').focus(); return avisoHoja(p.cod ? 'Escribe el código nuevo.' : 'Escribe o escanea el código.'); }
+    if (o) return avisoHoja(`Ese código ya es de ${o.n}.`); if (p.cod === c) return avisoHoja('Es el mismo código que ya tiene.'); if (c !== X.codEsc && limpiaCod(c) !== c) return avisoHoja('El código con letras lleva máximo 8, sin ñ ni tildes.');
+    const f = () => { guardar('productos', id, { ...S.prods[id], cod: c }); cerrar(); pintaEt(); avisoHoja(p.cod ? `Código cambiado: ${c}.` : `Código guardado: ${c}.`); }; return p.cod ? dosToques(b, f, 'Toca otra vez') : f();
+  }
+});
 H.etver = { alta: true, t: () => 'Tus etiquetas', h: () => `<p class="sua">${etPag.length === 1 ? 'Una página' : etPag.length + ' páginas'}. ${TAM[ET.fmt][4]}. Al imprimir elige tamaño real (100%), sin ajustar a la página, para que el código se lea bien.</p><div class="tira" id="et-v"></div>`, p: () => `${etPag.length === 1 ? `<button class="bt w" data-a="etImg">${ic('img')}Guardar imagen</button>` : ''}<button class="bt p w" data-a="etPdf">${ic('doc')}Guardar PDF</button>`, ini(_, d) { etUno.setAttribute('role', 'img'); etUno.setAttribute('aria-label', 'Vista de la primera página de etiquetas'); $('#et-v', d).append(etUno); } };
 
 const cargarBarras = () => Promise.all([cargarScript('jsbarcode.min.js'), cargarScript('qrcode.js'), ...['800 40px', '600 30px', '500 24px'].map(f => document.fonts.load(`${f} Archivo`).catch(() => { }))]);

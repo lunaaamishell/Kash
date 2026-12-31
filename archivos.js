@@ -10,10 +10,10 @@ const imgs = {};
 const cargarImg = id => !FU[id] ? Promise.resolve(null) : (imgs[id] ||= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete imgs[id]; ok(null); }; i.src = urlFoto(id); }));
 
 /* ---------- recibo ---------- */
-function lineasRecibo(r) {
-  const n = S.conf, abonos = S.recs.filter(a => a.t === 'abono' && a.ref === r.id && !a.an), abo = abonos.reduce((a, b) => a + b.total, 0);
+function lineasRecibo(r, n = S.conf) {
+  const abonos = S.recs.filter(a => a.t === 'abono' && a.ref === r.id && !a.an), abo = abonos.reduce((a, b) => a + b.total, 0);
   const L = [], add = (...x) => L.push(x);
-  add('c', negocioN(), 'marca');
+  add('c', n.nombre || negocioN(), 'marca');
   if (n.nit) add('c', 'NIT ' + n.nit);
   if (n.dir) add('c', n.dir + (n.ciudad ? ', ' + n.ciudad : '')); else if (n.ciudad) add('c', n.ciudad);
   if (n.tel) add('c', 'Cel. ' + n.tel);
@@ -46,15 +46,15 @@ function lineasRecibo(r) {
   add('c', 'Recibo de venta. No es factura electrónica.', 's');
   return L;
 }
-async function dibujarRecibo(r, sinLogo) {
+async function dibujarRecibo(r, sinLogo, n = S.conf) { // n: datos del negocio (logo, nombre, NIT, mensaje)
   const W = 640, M = 40, F = MC.texto, cv = document.createElement('canvas'), g = cv.getContext('2d');
   await cargarLetras();
-  const T = { marca: [44, 850], xl: [38, 850], b: [26, 700], s: [21, 450], n: [26, 450] }, logo = S.conf.logo && !sinLogo ? await cargarImg(S.conf.logo) : null;
+  const T = { marca: [44, 850], xl: [38, 850], b: [26, 700], s: [21, 450], n: [26, 450] }, logo = n.logo && !sinLogo ? await cargarImg(n.logo) : null;
   const partir = (t, w) => { const o = []; let l = ''; for (let p of String(t).split(/\s+/)) { while (g.measureText(p).width > w) { let k = p.length - 1; while (k > 1 && g.measureText(p.slice(0, k)).width > w) k--; if (l) { o.push(l); l = ''; } o.push(p.slice(0, k)); p = p.slice(k); } const x = l ? l + ' ' + p : p; if (g.measureText(x).width > w) { o.push(l); l = p; } else l = x; } o.push(l); return o; };
   const pinta = real => {
     let y = 46;
     if (logo) { const h = 130, w = Math.min(W - 2 * M, logo.width * h / logo.height), hh = w * logo.height / logo.width; if (real) g.drawImage(logo, (W - w) / 2, y, w, hh); y += hh + 18; }
-    for (const [t, a, b, c] of lineasRecibo(r)) {
+    for (const [t, a, b, c] of lineasRecibo(r, n)) {
       if (t === '-') { if (real) { g.strokeStyle = '#1b1b1b'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(M, y + 12); g.lineTo(W - M, y + 12); g.stroke(); } y += 28; continue; }
       const [tz, pe] = T[t === 'lr' ? c || 'n' : b || 'n'], al = Math.round(tz * 1.38); g.font = `${pe} ${tz}px ${b === 'marca' ? MC.letra : F}`; g.fillStyle = '#1b1b1b'; g.textBaseline = 'middle';
       if (t === 'lr') {
@@ -69,11 +69,11 @@ async function dibujarRecibo(r, sinLogo) {
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H);
   for (let x = W; x > 0; x -= 20) { g.lineTo(x - 10, H + 12); g.lineTo(x - 20, H); }
   g.closePath(); g.fill(); pinta(true);
-  if (logo) try { g.getImageData(0, 0, 1, 1); } catch { return dibujarRecibo(r, true); }
+  if (logo) try { g.getImageData(0, 0, 1, 1); } catch { return dibujarRecibo(r, true, n); }
   return cv;
 }
 function textoRecibo(r) {
-  const n = S.conf, l = [`*${negocioN()}*`, `Recibo de venta No. ${numV(r)}`, fechaHora(r.f)];
+  const n = S.conf, l = [`*${negocioN()}*`, ...(n.nit ? ['NIT ' + n.nit] : []), `Recibo de venta No. ${numV(r)}`, fechaHora(r.f)];
   if (r.cliN) l.push('Cliente: ' + r.cliN);
   l.push('');
   r.items.forEach(i => l.push(`• ${cantTxt(i.q)} x ${i.n}: ${plata(i.q * i.v)}`));

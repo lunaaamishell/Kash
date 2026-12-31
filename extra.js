@@ -4,7 +4,7 @@
 const instalada = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;
 const esIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 // Botones que cambian datos: quien solo puede ver no los usa.
-const CAMBIA = /^(tocar|vendeF|duplicar|cobrar|finalizar|ok(Enc|Libre|Gasto|Ingreso|Caja|Cuadre|Recarga|Coge|Paga|Compra|Conteo|Traslado|Producto|Precio|Deuda|Abono|Contacto|Negocio|Tienda|Miembro|Importar)|guardaImprime|archivarC?|quitaMiembro|editar(Venta|Mov)|anular|crearCod|codPropio|ajustaFoto|sinFoto|sinLugar|okMarca|quitaMarca|etCrear|reponer)$/;
+const CAMBIA = /^(tocar|yaEsta|masV|menosV|vendeF|duplicar|cobrar|finalizar|ok(Enc|Libre|Gasto|Ingreso|Caja|Cuadre|Recarga|Coge|Paga|Compra|Conteo|Traslado|Producto|Precio|Deuda|Abono|Contacto|Negocio|Tienda|Miembro|Importar|Llego|Lote)|guardaImprime|archivarC?|quitaMiembro|editar(Venta|Mov)|anular|crearCod|codPropio|ajustaFoto|sinFoto|sinLugar|etCrear|codEd|okCodigo|llego|sumaYa|loteEd|reponer)$/;
 const dias = f => Math.round((deIso(hoy()) - deIso(f)) / 864e5);
 
 /* ---------- avisos de arriba ---------- */

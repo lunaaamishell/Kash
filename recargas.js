@@ -42,7 +42,7 @@ const abreCaja = (v, id, t, i = '', cl = '') => `<button class="bt${cl}" data-a=
 const debeTxt = d => `Devuelva ${plata(d)} de efectivo en recargas a efectivo en tienda`;
 const botCalendario = () => `<button class="bt w" id="cal" style="margin-top:18px" data-a="abrir" data-v="calendario">${ic('calendario')}Calendario</button>`;
 V.recargas = {
-  shell: () => `<div id="cj-av"></div><div class="cajas" id="cajas"></div><button class="bt rj w" id="cj-no" data-a="abrir" data-v="cuadre">${ic('alerta')}No está como debería</button><div class="chips" id="rpers" style="margin-top:22px"></div><div class="fila" style="margin:12px 0 4px"><div class="g">${seg('rSeg', [['mov', 'Registros'], ['est', 'Gráficos']], R.seg)}</div><button class="bt" data-a="excelRec" aria-label="Excel de recargas">${ic('tabla')}Excel</button></div><div id="lista"></div>${botCalendario()}`,
+  shell: () => `<div id="cj-av"></div><div class="cajas" id="cajas"></div><button class="bt rj w" id="cj-no" data-a="abrir" data-v="cuadre">${ic('alerta')}Ajustar cuentas</button><div class="chips" id="rpers" style="margin-top:22px"></div><div class="fila" style="margin:12px 0 4px"><div class="g">${seg('rSeg', [['mov', 'Registros'], ['est', 'Gráficos']], R.seg)}</div><button class="bt" data-a="excelRec" aria-label="Excel de recargas">${ic('tabla')}Excel</button></div><div id="lista"></div>${botCalendario()}`,
   pinta() {
     const c = caja(tienda()), n = v => `<strong class="num${v < 0 ? ' neg' : ''}">${plata(v)}</strong>`, dos = k => `<div class="cjd num"><div><span>Hoy</span><b>${conSigno(c[k] - c.ant[k])}</b></div><div><span>Días anteriores</span><b>${plata(c.ant[k])}</b></div></div>`;
     $('#cj-av').innerHTML = c.deb > 0 ? `<div class="avr"><b>${debeTxt(c.deb)}</b><span>Recargas usó esa plata de la tienda y la está debiendo.</span>${abreCaja('paga', '', 'Ya la devolví', '', ' p')}</div>` : '';
@@ -149,7 +149,7 @@ Object.assign(A, {
   okPaga: () => { const total = aPlata($('#x-t').value), d = Math.max(0, X.c.deb); if (!total) return avisoHoja('Escribe cuánto devolviste.'); if (total > d) return avisoHoja(d ? `Solo debes ${plata(d)}.` : 'No debes nada a la tienda.'); guardaCaja({ que: 'paga', total }); cerrar(); avisoHoja(total === d ? 'Listo, ya no debes nada a la tienda.' : `Guardado. Aún debes ${plata(d - total)}.`); }
 });
 
-/* ---------- no está como debería ---------- */
+/* ---------- ajustar cuentas: no está como debería ---------- */
 const MOTIVOS = ['Faltó plata', 'Sobró plata', 'Se anotó mal', BASE];
 const difCta = k => { const t = $('#cq-' + k).value; return t === '' ? 0 : aPlata(t) - X.antes[k]; };
 const difCtaTxt = d => d ? `<b class="${d < 0 ? 'roj' : 'azu'}">${d < 0 ? 'Faltan' : 'Sobran'} ${plata(Math.abs(d))}</b>` : 'Cuadra';
@@ -158,7 +158,7 @@ const pasosCaja = c => Object.fromEntries(CTA.map(([k]) => [k, [['Días anterior
 const signo = v => v < 0 ? '−' : '+';
 const pasosHtml = l => l.map(([n, v], i) => `<div class="ps${i && v < 0 ? ' roj' : ''}"><span>${i ? signo(v) + ' ' : ''}${esc(n)}</span><b>${i ? plata(Math.abs(v)) : plata(v)}</b></div>`).join('');
 H.cuadre = {
-  pre: () => { const c = caja(tienda()); X = { antes: { fis: c.fis, rec: c.rec, deb: c.deb }, det: pasosCaja(c), motivo: '' }; }, t: () => 'No está como debería',
+  pre: () => { const c = caja(tienda()); X = { antes: { fis: c.fis, rec: c.rec, deb: c.deb }, det: pasosCaja(c), motivo: '' }; }, t: () => 'Ajustar cuentas',
   h: () => '<p>Escribe lo que hay de verdad. Queda un registro con la fecha, la hora y todo lo que sumó y restó.</p>' + CTA.map(([k, n]) => campo('cq-' + k, n, conCeros(`<input id="cq-${k}" class="plata" data-i="cuadre" data-k="${k}" inputmode="numeric" autocomplete="off" value="${X.antes[k] < 0 ? '' : X.antes[k] ? miles(X.antes[k]) : '0'}">`)) + `<div class="tt num" style="margin-top:-8px">${pasosHtml(X.det[k])}<div class="ps tl"><span>La app dice</span><b>${plata(X.antes[k])}</b></div><span id="cd-${k}">Cuadra</span></div>`).join('') + `<div class="tt num"><div class="T" style="border:0;padding:0"><span>Total</span><span id="cq-tot">${plata(suma3(X.antes))}</span></div></div><div class="campo"><span class="et">¿Qué pasó?</span>${sugeridos('cqMot', MOTIVOS, X.motivo)}</div>` + campo('cq-c', 'Nota (opcional)', '<input id="cq-c" autocomplete="off" placeholder="Ej.: faltó anotar una venta">'),
   p: () => '<button class="bt rj w" data-a="okCuadre">Guardar registro</button>'
 };

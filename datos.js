@@ -55,7 +55,7 @@ function recalcular() {
   S.recs = Object.entries(S.rec).map(([id, r]) => ({ ...r, id })).sort((a, b) => a.f < b.f ? 1 : a.f > b.f ? -1 : a.id < b.id ? 1 : -1);
   // Si dos celulares vendieron a la vez sin internet, puede repetirse el número: el segundo se muestra como 0012-2.
   S.rep = {}; const vis = {}; for (let i = S.recs.length - 1; i >= 0; i--) { const r = S.recs[i]; if (r.t === 'venta') { vis[r.num] = (vis[r.num] || 0) + 1; if (vis[r.num] > 1) S.rep[r.id] = vis[r.num]; } }
-  derivar(); S.cats = categorias();
+  derivar(); S.cats = categorias(); S.lotes = null;
 }
 
 // Un producto que se abre se cuenta siempre en unidades: 28 con paquete x12 son 2 cerrados y 4 sueltas. En una venta, pk dice cuántas trae el paquete que se vendió completo.
@@ -104,7 +104,9 @@ const contactos = () => Object.entries(S.conts).filter(([, c]) => c && !c.arch).
 const categorias = () => [...new Set(productos().map(p => p.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
 // Sin contar: nunca se escribió cuántos hay, o se vendieron más de los que decía. Ahí no se muestra un número, porque sería mentira.
 const porContar = p => !p.libre && (!S.cont[p.id] || stockDe(p.id, tienda()) < 0);
-const pocos = () => productos().filter(p => !p.libre && !porContar(p) && stockDe(p.id, tienda()) <= (p.min || 0));
+// Avisa que se agota cuando quedan 3, en todos. Si alguien escribe otro número en el producto, se usa ese; min0 = escribió 0 a propósito.
+const minDe = p => p.min || (p.min0 ? 0 : 3);
+const pocos = () => productos().filter(p => !p.libre && !porContar(p) && stockDe(p.id, tienda()) <= minDe(p));
 
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 

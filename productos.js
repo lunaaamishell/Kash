@@ -127,11 +127,21 @@ function pintaListaMa() {
 A.okMarca = () => { const i = $('#ma-n'), t = i.value.trim(); if (!t) { i.focus(); return avisoHoja('Escribe la marca.'); } const n = ponBotones(t); if (!n.length) return avisoHoja('Esa marca ya está.'); i.value = ''; pintaListaMa(); avisoHoja(n.length === 1 ? `${n[0]} quedó guardada.` : `Quedaron ${n.length} marcas nuevas.`); };
 A.quitaMarca = v => { guardarConf({ marcas: botonesMa().filter(x => x !== v) }); pintaListaMa(); avisoHoja(marcas().includes(v) ? `Quité ${v} de la lista, pero sigue saliendo porque la usan tus productos.` : `Quité ${v}.`); };
 
+/* ---------- duplicar ----------
+   La copia lleva todo lo que se ve en la ficha, menos el código (es único) y la cantidad (es de cada producto). El original no se toca. */
+IC.dup = 'M9 9h11v11H9zM5.500 15H4V4h11v1.500';
+let dupDe = null;
+const parecido = q => JSON.stringify([norm(q.n), claveMa(q.marca), q.foto || '', q.pres || '', q.paq || 0, q.specs || []]);
+A.duplicar = () => {
+  if (!X.id || !S.prods[X.id]) return; if (X.subiendo) return avisoHoja('Espera a que suba la foto.');
+  leeP(); const { cod, f, ...p } = armaP(), id = X.id; cerrar(); dupDe = { ...p, cod: '', dup: id }; abrir('producto');
+};
+
 H.producto = {
-  alta: true, t: id => id ? 'Producto' : 'Nuevo producto', fin() { alCrear = null; },
-  pre: id => { X = id ? { ...S.prods[id], id } : { uni: 'und', catal: true, cod: codNuevo }; X.codEsc = X.cod || ''; codNuevo = ''; X.pres ||= ''; X.ult = X.pres; X.fm = deProd(id, X); X.specs = (X.specs || []).map(s => ({ ...s })); },
+  alta: true, t: id => id ? 'Producto' : X.dup ? 'Duplicar producto' : 'Nuevo producto', fin() { alCrear = null; },
+  pre: id => { X = id ? { ...S.prods[id], id } : dupDe || { uni: 'und', catal: true, cod: codNuevo }; dupDe = null; X.codEsc = X.cod || ''; codNuevo = ''; X.pres ||= ''; X.ult = X.pres; X.fm = deProd(id, X); X.specs = (X.specs || []).map(s => ({ ...s })); },
   h: id => {
-    const inv = puede('inventario'), us = categorias(), cs = [...new Set([...us, ...CATS])].filter(c => norm(c) !== 'otro').slice(0, Math.max(12, us.length)); return `<div class="foto" id="p-fo"></div><input type="file" id="p-ff" data-i="fotoP" accept="image/*" class="oculto" aria-label="Foto del producto">
+    const inv = puede('inventario'), us = categorias(), cs = [...new Set([...us, ...CATS])].filter(c => norm(c) !== 'otro').slice(0, Math.max(12, us.length)); return `${X.dup ? `<div class="tt cop"><b>Copia de ${esc(nomVenta(S.prods[X.dup]))}</b><span class="sua">Cambia lo que sea distinto: foto, nombre, marca, precio o todo. Falta poner cuántos hay y su código.</span></div>` : ''}<div class="foto" id="p-fo"></div><input type="file" id="p-ff" data-i="fotoP" accept="image/*" class="oculto" aria-label="Foto del producto">
   ${campo('p-n', 'Nombre', `<input id="p-n" autocomplete="off" placeholder="Ej.: Cuaderno argollado 100 hojas" value="${esc(X.n || '')}">`)}
   <div class="campo"><label for="p-ma">Marca (opcional)</label><input id="p-ma" data-i="marcaP" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Ej.: Norma" value="${esc(X.marca || '')}"><div class="sug" id="p-ms"></div></div>
   <div id="p-pr" style="display:grid;gap:14px"></div>
@@ -143,27 +153,32 @@ H.producto = {
   ${sw('p-g', 'Mostrar en el catálogo', X.catal !== false)}${sw('p-l', 'No contar inventario', X.libre, 'Para servicios como fotocopias o impresiones')}
   ${id && tiendas().length > 1 ? `<p class="sua">${tiendas().map(t => `${esc(t.n)}: ${cantTxt(stockDe(id, t.id))}`).join(', ')}</p>` : ''}${id ? `<details><summary>Ver entradas y salidas</summary>${kardex(id)}</details>${inv ? `<button class="bt r w" data-a="archivar" data-v="${esc(id)}">Eliminar producto</button>` : ''}` : ''}`;
   },
-  p: () => puede('inventario') ? '<button class="bt p w" data-a="okProducto">Guardar producto</button>' : '<button class="bt w" data-a="cerrar">Cerrar</button>',
+  p: id => puede('inventario') ? id ? `<div class="col2"><button class="bt" data-a="duplicar">${ic('dup')}Duplicar</button><button class="bt p" data-a="okProducto">Guardar</button></div>` : `<button class="bt p w" data-a="okProducto">${X.dup ? 'Guardar copia' : 'Guardar producto'}</button>` : '<button class="bt w" data-a="cerrar">Cerrar</button>',
   ini() { pintaFotoP(); pintaUbi(); pintaLugares(); pintaPres(); pintaSpecs(); if (X.cod) verCodigo(); else camSola(pila.at(-1).d); if (!puede('inventario')) $$('.hc input,.hc select,.hc textarea,.hc button:not(.zoom)', pila.at(-1).d).forEach(e => e.disabled = true); }
 };
 // Otra: deja escribir una categoría propia. Las opciones salen de los productos, así que la nueva aparece sola al guardar.
 A.catNueva = () => { const i = $('#p-k'); i.value = ''; i.placeholder = 'Escribe la categoría nueva'; $('#p-kn').hidden = false; i.focus(); };
 A.pCat = v => { $('#p-k').value = v; $('#p-kn').hidden = true; };
 const catOk = t => { t = String(t || '').trim().replace(/\s+/g, ' '); return t && ([...categorias(), ...CATS].find(c => norm(c) === norm(t)) || t[0].toUpperCase() + t.slice(1)); };
+// Lo que hay escrito en la ficha, ya listo para guardar.
+function armaP() {
+  const f = X.fm, s = X.pres === 'suelto', pc = $('#p-c') ? (s ? Math.round(f.c / (f.u || 1) * 100) / 100 : f.c) : X.pc || 0;
+  return { n: $('#p-n').value.trim(), marca: marcaOk($('#p-ma').value), pv: f.v, pm: f.m, mq: f.m ? f.mq : 0, pc, pres: X.pres, paq: X.pres ? f.u || 0 : 0, ...(s && f.vp ? { pvp: f.vp } : {}), specs: X.specs.map(x => ({ k: x.k.trim(), v: x.v.trim() })).filter(x => x.v), cat: catOk($('#p-k').value), ...(ubiOk($('#p-u').value) ? { ubi: ubiOk($('#p-u').value) } : {}), ...(X.ubf ? { ubf: X.ubf } : {}), cod: $('#p-b').value.trim(), min: f.i || 0, uni: X.pres === 'paq' ? 'paquete' : X.pres || !X.uni || X.uni === 'paquete' ? 'und' : X.uni, desc: $('#p-d').value.trim(), foto: X.foto || '', ...(X.foto && X.enc ? { enc: X.enc } : {}), catal: $('#p-g').checked, libre: $('#p-l').checked, f: X.f || ahora(), ...(X.gan ? { gan: X.gan } : {}) };
+}
 A.okProducto = () => {
   leeP(); const f = X.fm, s = X.pres === 'suelto', n = $('#p-n').value.trim();
   if (!n) return avisoHoja('Escribe el nombre.'); if (X.pres === '?') return avisoHoja('Elige si vendes por unidad o el paquete completo.'); if (s && !(f.u >= 2)) { $('#p-u2').focus(); return avisoHoja('Escribe cuántas unidades trae cada paquete.'); }
   if (X.subiendo) return avisoHoja('Espera a que suba la foto.');
   const cod = $('#p-b').value.trim(), rep = cod && productos().find(p => p.cod && mismoCod(p.cod, cod) && p.id !== X.id), ac = alCrear; if (rep) return avisoHoja(`Ese código ya es de ${rep.n}.`); if (cod && cod !== X.codEsc && limpiaCod(cod) !== cod) return avisoHoja('El código con letras lleva máximo 8, sin ñ ni tildes.');
   const id = X.id || uid(), nuevo = !X.id, act = nuevo ? 0 : stockDe(id, tienda()), vacio = f.q === '' && (!s || f.np === ''), meta = vacio ? act : (f.q || 0) + (s ? (f.np || 0) * f.u : 0), dif = Math.round((meta - act) * 1000) / 1000;
+  if (X.dup && !X.dupOk && S.prods[X.dup] && parecido(armaP()) === parecido(S.prods[X.dup])) { X.dupOk = true; const e = $('#p-n'); e.focus(); e.scrollIntoView({ block: 'center' }); return avisoHoja('Todavía es igual al original. Cambia el nombre, la marca o la foto. Si quieres dos iguales, toca Guardar otra vez.', 8000); }
   const falta = vacio && !$('#p-l').checked && (nuevo || porContar({ id, ...S.prods[id] }));
   if (falta && !X.sinC) { const q = $(s ? '#p-np' : '#p-q'); X.sinC = true; q.focus(); q.scrollIntoView({ block: 'center' }); return avisoHoja('¿Cuántos hay? Escribe la cantidad. Si todavía no sabes, toca Guardar otra vez.', 8000); }
-  const pc = $('#p-c') ? (s ? Math.round(f.c / f.u * 100) / 100 : f.c) : X.pc || 0;
-  const p = { n, marca: marcaOk($('#p-ma').value), pv: f.v, pm: f.m, mq: f.m ? f.mq : 0, pc, pres: X.pres, paq: X.pres ? f.u || 0 : 0, ...(s && f.vp ? { pvp: f.vp } : {}), specs: X.specs.map(x => ({ k: x.k.trim(), v: x.v.trim() })).filter(x => x.v), cat: catOk($('#p-k').value), ...(ubiOk($('#p-u').value) ? { ubi: ubiOk($('#p-u').value) } : {}), ...(X.ubf ? { ubf: X.ubf } : {}), cod, min: f.i || 0, uni: X.pres === 'paq' ? 'paquete' : X.pres || !X.uni || X.uni === 'paquete' ? 'und' : X.uni, desc: $('#p-d').value.trim(), foto: X.foto || '', ...(X.foto && X.enc ? { enc: X.enc } : {}), catal: $('#p-g').checked, libre: $('#p-l').checked, f: X.f || ahora(), ...(X.gan ? { gan: X.gan } : {}) };
+  const p = armaP(), copia = !!X.dup;
   guardar('productos', id, p);
   if (dif || !vacio && !S.cont[id] && !p.libre) guardarRec({ t: 'ajuste', f: ahora(), s: tienda(), motivo: nuevo ? 'Inventario inicial' : 'Corrección a mano', items: [{ p: id, n: nomVenta(p), q: dif }], an: false });
   clave = ''; cerrar(); if (nuevo && ac && ac.ctx !== 'inv' && cod) codigoEn(ac.ctx, cod);
-  avisoHoja(s && !vacio ? `Guardado: ${partes(p, meta)[0]} ${partes(p, meta)[0] === 1 ? 'paquete cerrado' : 'paquetes cerrados'} y ${cantTxt(partes(p, meta)[1])} sueltas.` : nuevo ? 'Producto agregado.' : 'Producto guardado.'); return id;
+  avisoHoja(s && !vacio ? `Guardado: ${partes(p, meta)[0]} ${partes(p, meta)[0] === 1 ? 'paquete cerrado' : 'paquetes cerrados'} y ${cantTxt(partes(p, meta)[1])} sueltas.` : copia ? 'Copia guardada.' : nuevo ? 'Producto agregado.' : 'Producto guardado.'); return id;
 };
 
 /* ---------- productos sin precio ----------

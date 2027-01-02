@@ -48,18 +48,20 @@ async function verCodigo() {
 let E = { ctx: 'venta', uno: false, ult: [] }, sinCam = ls.get('sincam', 0), sonido = null, camUsada = false;
 const pip = (bien = true) => { try { navigator.vibrate?.(bien ? 60 : [40, 60, 40]); } catch { } try { const o = sonido.createOscillator(), g = sonido.createGain(); o.frequency.value = bien ? 1400 : 420; g.gain.value = .12; o.connect(g).connect(sonido.destination); o.start(); o.stop(sonido.currentTime + (bien ? .08 : .2)); } catch { } };
 // La cámara sale en un recuadro debajo de la casilla, sin tapar la página. Solo se lee lo que se ve dentro del recuadro.
+// Para los celulares que no enfocan bien en el recuadro está la cámara grande, que es opcional: ocupa toda la pantalla, acerca, cambia de lente y deja tomar una foto con la cámara del celular.
+IC.grande = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'; IC.lente = 'M4 9a8.500 8.500 0 0115-2.500M20 15a8.500 8.500 0 01-15 2.500M19.500 3v4h-4M4.500 21v-4h4'; IC.camara = 'M4 8h3.500L9 5.500h6L16.500 8H20v11.500H4zM12 10a3.500 3.500 0 100 7 3.500 3.500 0 000-7z';
 const cierraCam = () => { const e = E; E = { ctx: '', ult: [] }; e.para?.(); if (e.el) { e.el.remove(); e.ojo?.disconnect(); if (e.b) marca(e.b, false); } };
 function abreCam(ctx, b, auto) {
   cierraCam(); const d = document.createElement('div'); d.className = 'lec';
-  d.innerHTML = `<div class="visor" id="es-v"><video id="es-video" playsinline muted aria-label="Cámara"></video><span class="mira"></span><p id="es-m">Abriendo cámara…</p><button class="bt" id="es-luz" data-a="luz" hidden>Linterna</button><button class="cx" data-a="camX" aria-label="Cerrar la cámara">${ic('x')}</button></div><div id="es-u" role="status"></div><p class="sua" id="es-n" hidden></p><label class="bt w" id="es-fb" for="es-f" hidden>${ic('img')}Tomar foto del código</label><input type="file" id="es-f" data-i="fotoCod" accept="image/*" capture="environment" class="oculto" aria-label="Foto del código">`;
-  b.closest('.barra,.fila').after(d); marca(b, true); E = { ctx, uno: ctx === 'campo' || ctx === 'inv', ult: [], c: '', t: 0, vez: '', el: d, b, auto, prof: pila.length }; if (!auto) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); camara(d);
+  d.innerHTML = `<div class="visor" id="es-v"><video id="es-video" playsinline muted aria-label="Cámara"></video><span class="foco" hidden></span><span class="mira"></span><p id="es-m">Abriendo cámara…</p><button class="bt" id="es-luz" data-a="luz" hidden>Linterna</button><button class="cx" data-a="camX" aria-label="Cerrar la cámara">${ic('x')}</button></div><div id="es-u" role="status"></div><p class="sua" id="es-n" hidden></p><div class="cgr" hidden><p>Si sale borroso, aleja un poco el celular y toca 2x.</p><div class="zoo" role="group" aria-label="Acercar">${[1, 2, 3].map(z => `<button data-a="camZoom" data-v="${z}"${z === 1 ? ' class="on"' : ''}>${z}x</button>`).join('')}</div><button class="bt" id="es-le" data-a="otroLente" hidden>${ic('lente')}Cambiar lente</button></div><button class="bt w" id="es-gr" data-a="camGrande" hidden>${ic('grande')}Abrir cámara grande</button><button class="bt w" id="es-fb" data-a="tomaFoto" hidden>${ic('camara')}Tomar foto del código</button><input type="file" id="es-f" data-i="fotoCod" accept="image/*" capture="environment" class="oculto" aria-label="Foto del código">`;
+  b.closest('.barra,.fila').after(d); marca(b, true); E = { ctx, uno: ctx === 'campo' || ctx === 'inv', ult: [], c: '', t: 0, vez: '', el: d, b, auto, prof: pila.length, av: {}, dz: 1, z: 1 }; $('#es-video', d).addEventListener('click', enfoca); $('#es-f', d).addEventListener('cancel', sigueCam); if (!auto) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); camara(d);
 }
 A.escanear = (v, b = $(`[data-a=escanear][data-v=${v}]`, pila.at(-1)?.d || document)) => {
   if (!b) return;
   try { sonido ||= new AudioContext(); sonido.resume(); } catch { }
   if (v === 'campo') ls.set('camauto', 1); if (E.ctx === v && E.el?.isConnected) return cierraCam(); document.activeElement?.blur(); abreCam(v, b);
 };
-A.camX = () => { if (E.ctx === 'campo') ls.set('camauto', 0); cierraCam(); };
+A.camX = () => { if (E.gr) return A.camGrande(); if (E.ctx === 'campo') ls.set('camauto', 0); cierraCam(); };
 // En un producto sin código, el recuadro se abre solo al llegar a esa parte (si ya había dado permiso) y se pausa al pasar de largo.
 async function camSola(d) {
   const b = $('[data-a=escanear][data-v=campo]', d), f = b?.closest('.fila'); if (!f || ls.get('camauto', 1) === 0 || !puede('inventario') || !navigator.mediaDevices?.getUserMedia || !('IntersectionObserver' in window)) return;
@@ -67,31 +69,62 @@ async function camSola(d) {
   let t = 0; const o = new IntersectionObserver(l => { clearTimeout(t); if (!d.isConnected) return o.disconnect(); if (l.at(-1).isIntersecting) t = setTimeout(() => { if (d.isConnected && pila.at(-1)?.d === d && !document.hidden && !$('#p-b').value.trim() && ls.get('camauto', 1) !== 0 && !E.el?.isConnected) abreCam('campo', b, true); }, 450); }, { threshold: 1 }); o.observe(f);
 }
 function sinCamara(d) {
-  $('#es-v', d).hidden = true; const f = $('#es-fb', d), n = $('#es-n', d); f.hidden = false; f.classList.add('a');
+  if (E.gr) A.camGrande(); $('#es-gr', d).hidden = $('#es-v', d).hidden = true; const f = $('#es-fb', d), n = $('#es-n', d); f.hidden = false; f.classList.add('a');
   n.hidden = false; n.innerHTML = 'No se pudo abrir la cámara. Permítela para esta app en los ajustes del celular, o toma la foto de cerca y con buena luz. <button data-a="otraCam" style="color:var(--azu);font-weight:500;min-height:40px">Intentar otra vez</button> <button data-a="camX" style="color:var(--azu);font-weight:500;min-height:40px;margin-left:14px">Cerrar</button>';
 }
 A.otraCam = () => { sinCam = 0; ls.set('sincam', null); if (E.el) abreCam(E.ctx, E.b); };
 async function camara(d) {
   const yo = E; if (!navigator.mediaDevices?.getUserMedia || sinCam >= 2) return sinCamara(d);
-  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, ...(ls.get('lente') ? { deviceId: { ideal: ls.get('lente') } } : {}), ...TAMV } }); }
   catch { ls.set('sincam', ++sinCam); if (d.isConnected) yo.auto ? cierraCam() : sinCamara(d); return; }
   let viva = true; const para = () => { viva = false; st.getTracks().forEach(t => t.stop()); };
   if (!d.isConnected || E !== yo) return para();
-  yo.para = para; sinCam = 0; camUsada = true; ls.set('sincam', null);
+  yo.para = para; yo.tr = st.getVideoTracks()[0]; yo.cap = yo.tr.getCapabilities?.() || {}; yo.av = yo.cap.focusMode?.includes?.('continuous') ? { focusMode: 'continuous' } : {}; if (yo.av.focusMode) ajusta(); sinCam = 0; camUsada = true; ls.set('sincam', null);
   const v = $('#es-video', d), tr = st.getVideoTracks()[0], fb = $('#es-fb', d), t0 = Date.now(); v.srcObject = st; try { await v.play(); } catch { }
-  $('#es-m', d).textContent = 'Pon el código aquí'; if (tr.getCapabilities?.().torch) { const b = $('#es-luz', d); b.hidden = false; yo.luz = on => tr.applyConstraints({ advanced: [{ torch: on }] }); }
+  $('#es-m', d).textContent = 'Pon el código aquí'; $('#es-gr', d).hidden = !!yo.gr; if (yo.cap.torch) { const b = $('#es-luz', d); b.hidden = false; yo.luz = on => { yo.av.torch = on; return ajusta(); }; if (yo.on) yo.luz(true); } if (yo.gr) { A.camZoom(yo.z); hayLentes(yo); }
   let lee; try { lee = await lectorVivo(); } catch (e) { para(); avisoHoja(e.message); return sinCamara(d); }
   // Se apaga sola si abren otra hoja, cambian de pestaña o salen de la app. Si el recuadro deja de verse queda en pausa, y sigue al volver.
   let lejos = false, fuera = 0; yo.ojo?.disconnect(); if ('IntersectionObserver' in window) { yo.ojo = new IntersectionObserver(l => { lejos = !l.at(-1).isIntersecting; if (!lejos && yo.pausa && E === yo) { yo.pausa = false; camara(d); } }); yo.ojo.observe(d); }
   while (viva && d.isConnected && pila.length === yo.prof && !document.hidden) {
     if (lejos) { if (!fuera) fuera = Date.now(); if (Date.now() - fuera > 1500) { para(); yo.para = null; yo.pausa = true; $('#es-m', d).textContent = 'Abriendo cámara…'; return; } } else fuera = 0;
-    if (v.videoWidth && !lejos) { let c = ''; try { c = await lee(v); } catch { } if (viva && c) visto(c); } if (fb.hidden && Date.now() - t0 > 12000 && !yo.ult.length) fb.hidden = false; await dormir(90);
+    if (v.videoWidth && !lejos && !yo.foto) { let c = ''; try { c = await lee(v); } catch { } if (viva && c) visto(c); } if (fb.hidden && Date.now() - t0 > 12000 && !yo.ult.length) fb.hidden = false; await dormir(90);
   }
-  if (E === yo) cierraCam(); else para();
+  if (!viva) return; if (E === yo) cierraCam(); else para();
 }
+const TAMV = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+// Foco, zoom y linterna van juntos: cada ajuste nuevo reemplaza a los anteriores.
+const ajusta = () => E.tr?.applyConstraints({ ...TAMV, advanced: Object.entries(E.av).map(([k, v]) => ({ [k]: v })) }).catch(() => { });
+A.camGrande = () => {
+  const d = E.el; if (!d) return; E.gr = !E.gr; E.auto = false; d.classList.toggle('gr', E.gr); $('.cgr', d).hidden = !E.gr; $('#es-gr', d).hidden = E.gr; $('#es-fb', d).hidden = !E.gr; A.camZoom(1); $('.cx', d).setAttribute('aria-label', E.gr ? 'Volver al recuadro' : 'Cerrar la cámara');
+  if (E.gr) { document.activeElement?.blur(); hayLentes(E); } else d.scrollIntoView({ block: 'nearest' });
+};
+// Acerca con el zoom de la cámara si lo tiene; si no, ampliando la imagen.
+A.camZoom = z => {
+  z = +z; const d = E.el, c = E.cap?.zoom; if (!d) return; E.z = z; if (c && c.max >= z * Math.max(1, c.min)) { E.av.zoom = z * Math.max(1, c.min); E.dz = 1; ajusta(); } else { if (c && E.av.zoom) { delete E.av.zoom; ajusta(); } E.dz = z; }
+  $('#es-video', d).style.transform = E.dz > 1 ? `scale(${E.dz})` : ''; $$('.zoo button', d).forEach(b => b.classList.toggle('on', +b.dataset.v === z));
+};
+// Muchos celulares traen varias cámaras atrás y la página a veces toma una que no enfoca de cerca. La que se escoja queda guardada en este celular.
+const lentes = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter(x => x.kind === 'videoinput' && !/front|user|selfie|delantera/i.test(x.label)); } catch { return []; } };
+const hayLentes = async yo => { const n = (await lentes()).length; if (E === yo) $('#es-le', yo.el).hidden = n < 2; };
+A.otroLente = async () => { const yo = E, l = await lentes(), a = yo.tr?.getSettings?.().deviceId, x = l[(l.findIndex(y => y.deviceId === a) + 1) % l.length]; if (E !== yo || !x) return; ls.set('lente', x.deviceId); yo.para?.(); yo.para = null; $('#es-m', yo.el).textContent = 'Cambiando lente…'; camara(yo.el); };
+// Tocar la imagen enfoca ahí, en los celulares que lo permiten.
+function enfoca(e) {
+  const yo = E, m = yo.cap?.focusMode || [], r = e.currentTarget.getBoundingClientRect(), f = $('.foco', yo.el); if (!m.includes?.('single-shot') && !yo.cap?.pointsOfInterest) return;
+  const p = $('#es-v', yo.el).getBoundingClientRect(); f.style.left = e.clientX - p.left + 'px'; f.style.top = e.clientY - p.top + 'px'; f.hidden = false; yo.av.pointsOfInterest = [{ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }]; if (m.includes?.('single-shot')) yo.av.focusMode = 'single-shot'; ajusta();
+  clearTimeout(enfoca.t); enfoca.t = setTimeout(() => { f.hidden = true; if (E === yo && m.includes?.('continuous')) { yo.av.focusMode = 'continuous'; ajusta(); } }, 2500);
+}
+// La foto se toma con la cámara del celular, que enfoca sola. Mientras tanto se suelta la cámara de la página, y si no se toma nada vuelve a prender.
+A.tomaFoto = () => { if (!E.el) return; E.foto = E.para ? 2 : 1; E.para?.(); E.para = null; $('#es-f', E.el).click(); };
+function sigueCam() { const yo = E, t = yo.foto; yo.foto = 0; if (t === 2 && yo.el?.isConnected) { $('#es-m', yo.el).textContent = 'Abriendo cámara…'; camara(yo.el); } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && E.foto === 2) { const yo = E; setTimeout(() => { if (E === yo && yo.foto === 2 && !yo.lee) sigueCam(); }, 2500); } });
 A.luz = (_, b) => { E.on = !E.on; E.luz?.(E.on)?.catch?.(() => { }); marca(b, E.on); };
 // Parte del video que de verdad se ve en el recuadro (el resto queda recortado y no se lee).
-function visible(v) { const r = v.getBoundingClientRect(), e = Math.max(r.width / v.videoWidth, r.height / v.videoHeight) || 1, w = Math.min(v.videoWidth, r.width / e), h = Math.min(v.videoHeight, r.height / e); return [(v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h]; }
+// En la cámara grande se lee alrededor del cuadro amarillo.
+function visible(v) {
+  const W = v.offsetWidth, H = v.offsetHeight, e = (Math.max(W / v.videoWidth, H / v.videoHeight) || 1) * (E.dz || 1); let w = W / e, h = H / e, y = 0;
+  if (E.gr) { const m = $('.mira', E.el), a = m.offsetWidth * 1.14 / e, b = m.offsetHeight * 1.2 / e; y = (m.offsetTop + m.offsetHeight / 2 - H / 2) / e; w = Math.min(w, a); h = Math.min(h, b); }
+  w = Math.min(w, v.videoWidth); h = Math.min(h, v.videoHeight); return [(v.videoWidth - w) / 2, Math.max(0, Math.min(v.videoHeight - h, (v.videoHeight - h) / 2 + y)), w, h];
+}
 async function lectorVivo() {
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), corta = (v, f, max) => { const [x, y, w, h] = visible(v), a = w * f, b = h * Math.min(1, f + .15), e = Math.min(1, max / a); c.width = Math.round(a * e); c.height = Math.round(b * e); g.drawImage(v, x + (w - a) / 2, y + (h - b) / 2, a, b, 0, 0, c.width, c.height); };
   if ('BarcodeDetector' in window) try { const b = new BarcodeDetector(); await b.detect(document.createElement('canvas')).catch(() => { }); const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('ean_13')) return async v => { corta(v, 1, 1400); return (await b.detect(c))[0]?.rawValue || ''; }; } catch { }
@@ -112,9 +145,9 @@ function recibe(t) {
   u.innerHTML = E.ult.map((x, i) => `<div class="li"><b${i ? ' style="font-weight:500"' : ''}>${esc(x.n)}</b><span class="to num azu">${cantTxt(x.q)}</span></div>`).join('');
 }
 Cambio.fotoCod = async e => {
-  const f = e.files[0]; if (!f) return; const t = $('#es-fb'), h = t.innerHTML; t.textContent = 'Leyendo código…';
-  try { const c = await leerCodigo(f); if (t.isConnected) c ? recibe(c) : (pip(false), avisoHoja('No se ve bien el código. Acércate, con buena luz, y toma otra foto.', 5000)); } catch (er) { avisoHoja(er?.message || 'No se pudo leer el código.'); }
-  if (t.isConnected) t.innerHTML = h; e.value = '';
+  const f = e.files[0], yo = E; if (!f) return sigueCam(); const t = $('#es-fb'), h = t.innerHTML; t.textContent = 'Leyendo código…'; yo.lee = true;
+  try { const c = await leerCodigo(f); yo.c = c; yo.t = Date.now() + 4000; if (t.isConnected) c ? recibe(c) : (pip(false), avisoHoja('No se ve bien el código. Acércate, con buena luz, y toma otra foto.', 5000)); } catch (er) { avisoHoja(er?.message || 'No se pudo leer el código.'); }
+  yo.lee = false; if (t.isConnected) t.innerHTML = h; e.value = ''; if (E === yo) sigueCam();
 };
 
 /* ---------- lector Bluetooth o USB: escribe muy rápido y termina con Enter ---------- */
